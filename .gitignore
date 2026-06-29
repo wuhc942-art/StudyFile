@@ -1,0 +1,14 @@
+.superpowers/
+_reference_fileBL/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+build/
+dist/
+release/
+uploads/
+reports/
+data/*.sqlite
+data/*.db
