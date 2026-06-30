@@ -44,9 +44,21 @@ class MaterialStore:
                     warning TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS documents (
+                    document_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    file_path TEXT NOT NULL UNIQUE,
+                    file_name TEXT NOT NULL,
+                    document_type TEXT NOT NULL,
+                    report_date TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    customer_ready TEXT NOT NULL
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_products_name ON products(product_name);
                 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
                 CREATE INDEX IF NOT EXISTS idx_products_supplier ON products(supplier);
+                CREATE INDEX IF NOT EXISTS idx_documents_type ON documents(document_type);
+                CREATE INDEX IF NOT EXISTS idx_documents_name ON documents(file_name);
                 """
             )
             conn.commit()
@@ -136,3 +148,46 @@ class MaterialStore:
             }
             result.append(item)
         return result
+
+    def save_documents(self, documents: list[dict]) -> None:
+        with closing(self._connect()) as conn:
+            conn.executemany(
+                """
+                INSERT INTO documents (
+                    file_path, file_name, document_type, report_date, status, customer_ready
+                ) VALUES (
+                    :file_path, :file_name, :document_type, :report_date, :status, :customer_ready
+                )
+                ON CONFLICT(file_path) DO UPDATE SET
+                    file_name=excluded.file_name,
+                    document_type=excluded.document_type,
+                    report_date=excluded.report_date,
+                    status=excluded.status,
+                    customer_ready=excluded.customer_ready
+                """,
+                documents,
+            )
+            conn.commit()
+
+    def documents_for_query(self, query: str, limit: int = 20) -> list[dict]:
+        text = f"%{str(query or '').strip()}%"
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                """
+                SELECT document_id, file_path, file_name, document_type, report_date, status, customer_ready
+                FROM documents
+                WHERE file_name LIKE ? OR document_type LIKE ?
+                ORDER BY document_type, file_name
+                LIMIT ?
+                """,
+                (text, text, limit),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def set_document_customer_ready(self, document_id: int, ready: bool) -> None:
+        with closing(self._connect()) as conn:
+            conn.execute(
+                "UPDATE documents SET customer_ready = ? WHERE document_id = ?",
+                ("true" if ready else "false", int(document_id)),
+            )
+            conn.commit()
