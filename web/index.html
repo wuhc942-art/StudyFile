@@ -26,9 +26,10 @@
       </nav>
 
       <section class="progress-card" aria-label="学习完成度">
-        <div class="progress-head"><strong>新人进度</strong><b>38%</b></div>
-        <span class="progress-track"><span style="width:38%"></span></span>
-        <p>今日：8 个待学型号；缺资料：17 个产品。</p>
+        <div class="progress-head"><strong>新人进度</strong><b id="progressPercent">0%</b></div>
+        <span class="progress-track"><span id="progressFill" style="width:0%"></span></span>
+        <p id="progressDetail">正在读取学习进度。</p>
+        <div id="todayQueue" class="today-queue"></div>
       </section>
 
       <section class="category-list">
@@ -84,6 +85,8 @@
           </div>
         </article>
       </section>
+
+      <section id="productLibrary" class="product-library" aria-label="产品库"></section>
     </main>
   </div>
 

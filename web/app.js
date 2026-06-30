@@ -4,10 +4,29 @@ const els = {
   resultArea: document.querySelector("#resultArea"),
   statusPanel: document.querySelector("#statusPanel"),
   tabs: Array.from(document.querySelectorAll(".mobile-tabs button")),
+  progressPercent: document.querySelector("#progressPercent"),
+  progressFill: document.querySelector("#progressFill"),
+  progressDetail: document.querySelector("#progressDetail"),
+  todayQueue: document.querySelector("#todayQueue"),
+  productLibrary: document.querySelector("#productLibrary"),
 };
 
 let currentProduct = null;
 let activeTab = "product";
+
+const learningLabels = {
+  new: "待学习",
+  learning: "学习中",
+  reviewing: "复习中",
+  mastered: "已掌握",
+};
+
+const documentLabels = {
+  missing: "缺资料",
+  needs_extraction: "待整理",
+  ready: "有资料",
+  customer_ready: "客户可发",
+};
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -67,6 +86,125 @@ function renderDocumentResults(query, documents) {
 
 function metric(label, value) {
   return `<div class="metric"><span>${escapeHtml(label)}</span><br><b>${escapeHtml(value ?? "-")}</b></div>`;
+}
+
+function learningControls(product) {
+  const status = product.learning_status?.status || "new";
+  return `
+    <div class="learning-controls" data-learning-code="${escapeHtml(product.internal_code)}">
+      ${["new", "learning", "reviewing", "mastered"].map((item) =>
+        `<button type="button" class="${item === status ? "active" : ""}" data-learning-status="${item}">${escapeHtml(learningLabels[item])}</button>`
+      ).join("")}
+    </div>`;
+}
+
+async function loadLearningSummary() {
+  try {
+    const response = await fetch("/api/learning-summary");
+    const payload = await response.json();
+    const counts = payload.counts || {};
+    const total = Object.values(counts).reduce((sum, value) => sum + Number(value || 0), 0);
+    const mastered = Number(counts.mastered || 0);
+    const percent = total ? Math.round((mastered / total) * 100) : 0;
+    els.progressPercent.textContent = `${percent}%`;
+    els.progressFill.style.width = `${percent}%`;
+    els.progressDetail.textContent = `待学：${counts.new || 0} 个；复习：${counts.reviewing || 0} 个；已掌握：${counts.mastered || 0} 个。`;
+    els.todayQueue.innerHTML = (payload.queue || []).slice(0, 4).map((item) =>
+      `<button type="button" data-product-code="${escapeHtml(item.internal_code)}">${escapeHtml(item.internal_code)}<span>${escapeHtml(item.category || "-")}</span></button>`
+    ).join("");
+  } catch (error) {
+    els.progressDetail.textContent = `进度读取失败：${error.message}`;
+    els.todayQueue.innerHTML = "";
+  }
+}
+
+async function loadProductLibrary(query = "") {
+  try {
+    const response = await fetch(`/api/products?q=${encodeURIComponent(query)}&limit=80`);
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.error || "产品库读取失败");
+    }
+    renderProductLibrary(payload.products || []);
+  } catch (error) {
+    els.productLibrary.innerHTML = `
+      <article class="panel table-panel">
+        <div class="panel-head"><strong>产品库</strong><span class="meta">ERROR</span></div>
+        <p>${escapeHtml(error.message)}</p>
+      </article>`;
+  }
+}
+
+function renderProductLibrary(products) {
+  if (!products.length) {
+    els.productLibrary.innerHTML = `
+      <article class="panel table-panel">
+        <div class="panel-head"><strong>产品库</strong><span class="meta">0 项</span></div>
+        <p>暂无产品数据。</p>
+      </article>`;
+    return;
+  }
+  els.productLibrary.innerHTML = `
+    <article class="panel table-panel">
+      <div class="panel-head">
+        <strong>产品库</strong>
+        <span class="meta">${products.length} 项</span>
+      </div>
+      <div class="product-table" role="table">
+        <div class="product-row product-row-head" role="row">
+          <span>编码</span><span>品名</span><span>分类</span><span>供应</span><span>规格</span><span>结存</span><span>资料</span><span>学习</span>
+        </div>
+        ${products.map((item) => {
+          const docState = item.document_state || "missing";
+          const learnState = item.learning_status?.status || "new";
+          const spec = [item.pi_thickness, item.ad_thickness, item.width].filter(Boolean).join(" / ") || item.product_spec || "-";
+          return `
+            <button class="product-row" type="button" data-product-code="${escapeHtml(item.internal_code)}" role="row">
+              <span><b>${escapeHtml(item.internal_code)}</b></span>
+              <span>${escapeHtml(item.product_name)}</span>
+              <span>${escapeHtml(item.category)}</span>
+              <span>${escapeHtml(item.supplier || "-")}</span>
+              <span>${escapeHtml(spec)}</span>
+              <span>${escapeHtml(item.movement?.closing_qty ?? "-")}</span>
+              <span><i class="state-chip doc-${escapeHtml(docState)}">${escapeHtml(documentLabels[docState] || docState)}</i></span>
+              <span><i class="state-chip learn-${escapeHtml(learnState)}">${escapeHtml(learningLabels[learnState] || learnState)}</i></span>
+            </button>`;
+        }).join("")}
+      </div>
+    </article>`;
+}
+
+async function loadProductLibraryRow(code) {
+  const response = await fetch(`/api/products?q=${encodeURIComponent(code)}&limit=10`);
+  const payload = await response.json();
+  return (payload.products || []).find((item) => item.internal_code === code) || null;
+}
+
+async function loadProductByCode(code) {
+  const [detailResponse, libraryRow] = await Promise.all([
+    fetch(`/api/product?code=${encodeURIComponent(code)}`),
+    loadProductLibraryRow(code),
+  ]);
+  const payload = await detailResponse.json();
+  if (payload.product) {
+    const product = { ...libraryRow, ...payload.product };
+    product.learning_status = libraryRow?.learning_status || payload.product.learning_status || { status: "new" };
+    product.document_state = libraryRow?.document_state || payload.product.document_state || "missing";
+    renderProduct(product);
+    setStatus("ready", "已载入产品", `${product.internal_code} · ${product.category}`);
+  }
+}
+
+async function setLearningStatus(code, status) {
+  const response = await fetch(`/api/set-learning-status?code=${encodeURIComponent(code)}&status=${encodeURIComponent(status)}`);
+  const payload = await response.json();
+  if (!payload.ok) {
+    setStatus("error", "学习状态失败", payload.error || "状态无效");
+    return;
+  }
+  await loadProductByCode(code);
+  await loadProductLibrary(els.input.value.trim());
+  await loadLearningSummary();
 }
 
 function documentTiles(product) {
@@ -134,6 +272,7 @@ function renderProductDesktop(product) {
     <article class="panel insight-card" data-mobile-tab="learning">
       <strong>▣ 学习解释</strong>
       <p>${escapeHtml(learning.summary || "暂无学习卡片。")}</p>
+      ${learningControls(product)}
     </article>
 
     <article class="panel insight-card" data-mobile-tab="customers">
@@ -173,6 +312,7 @@ function renderProductMobile(product) {
       <article class="panel insight-card">
         <strong>▣ 学习解释</strong>
         <p>${escapeHtml(learning.summary || "暂无学习卡片。")}</p>
+        ${learningControls(product)}
       </article>
       <article class="panel insight-card">
         <strong>◇ 销售话术</strong>
@@ -205,6 +345,7 @@ async function search() {
   const query = els.input.value.trim();
   if (!query) {
     renderEmpty("请输入内部编码、型号、规格或资料关键词。");
+    await loadProductLibrary();
     return;
   }
   els.button.disabled = true;
@@ -224,12 +365,17 @@ async function search() {
       setStatus("error", "没有结果", "请确认已经导入库存表，或换一个编码/型号关键词。");
       return;
     }
-    renderProduct(payload.results[0]);
-    setStatus("ready", "已找到产品", `${payload.results[0].internal_code} · ${payload.results[0].category}`);
+    const libraryRow = await loadProductLibraryRow(payload.results[0].internal_code);
+    const product = { ...libraryRow, ...payload.results[0] };
+    product.learning_status = libraryRow?.learning_status || payload.results[0].learning_status || { status: "new" };
+    product.document_state = libraryRow?.document_state || payload.results[0].document_state || "missing";
+    renderProduct(product);
+    setStatus("ready", "已找到产品", `${product.internal_code} · ${product.category}`);
   } catch (error) {
     renderEmpty(error.message);
     setStatus("error", "查询失败", error.message);
   } finally {
+    await loadProductLibrary(query);
     els.button.disabled = false;
   }
 }
@@ -272,3 +418,25 @@ els.resultArea.addEventListener("click", async (event) => {
     setStatus("error", "资料操作失败", error.message);
   }
 });
+
+document.addEventListener("click", async (event) => {
+  const learningButton = event.target.closest("[data-learning-status]");
+  const productButton = event.target.closest("[data-product-code]");
+  try {
+    if (learningButton) {
+      const container = learningButton.closest("[data-learning-code]");
+      if (container) {
+        await setLearningStatus(container.dataset.learningCode, learningButton.dataset.learningStatus);
+      }
+      return;
+    }
+    if (productButton) {
+      await loadProductByCode(productButton.dataset.productCode);
+    }
+  } catch (error) {
+    setStatus("error", "产品操作失败", error.message);
+  }
+});
+
+loadLearningSummary();
+loadProductLibrary();
