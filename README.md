@@ -33,6 +33,10 @@ If you pass `D:\AriFile\AriFile.rar` directly, the app records the archive as a 
 
 The app keeps local learning status per internal product code. Use the product detail learning controls to mark a product as 待学习, 学习中, 复习中, or 已掌握. The product library table combines imported product data, latest movement, document state, and learning state so new sales staff can scan what to study next.
 
+## Customer Need Advisor
+
+Use the 客户需求诊断 panel to type customer applications or problem symptoms such as 补强脱落, 动态弯折, 保护线路, 层间粘结, 起泡, 分层, or 溢胶. The advisor returns a material family direction, follow-up questions, risk checks, and product-library search terms.
+
 ## One-Click Local Start
 
 ```powershell
