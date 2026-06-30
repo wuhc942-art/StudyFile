@@ -7,6 +7,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from .advisor import advice_presets, advise_material
 from .document_indexer import scan_documents
 from .inventory_importer import import_inventory, import_product_code_workbook
 from .learning_content import card_for_category, load_learning_cards
@@ -18,6 +19,14 @@ WEB_ROOT = ROOT / "web"
 DATA_ROOT = ROOT / "data"
 DB_PATH = DATA_ROOT / "material_learning.sqlite"
 CARDS_PATH = DATA_ROOT / "learning_cards.json"
+
+
+def build_advice_payload(query: str) -> dict:
+    return {"advice": advise_material(query)}
+
+
+def build_advice_presets_payload() -> dict:
+    return {"presets": advice_presets()}
 
 
 def build_search_payload(store: MaterialStore, cards: list[dict], query: str) -> dict:
@@ -98,6 +107,11 @@ class MaterialLearningHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/api/advice":
+            query = parse_qs(parsed.query).get("q", [""])[0]
+            return self._json(build_advice_payload(query))
+        if parsed.path == "/api/advice-presets":
+            return self._json(build_advice_presets_payload())
         if parsed.path == "/api/search":
             query = parse_qs(parsed.query).get("q", [""])[0]
             return self._json(build_search_payload(self.store, self.cards, query))
