@@ -70,6 +70,12 @@ PROBLEM_RISKS = {
     "\u5f2f\u6298\u65ad\u7ebf": "\u5f2f\u6298\u65ad\u7ebf\u9700\u8981\u68c0\u67e5FCCL\u3001\u94dc\u7b94\u7c7b\u578b\u3001\u603b\u539a\u5ea6\u3001\u5f2f\u6298\u534a\u5f84\u548c\u7ebf\u8def\u8bbe\u8ba1\u3002",
 }
 
+UNCLEAR_QUESTIONS = [
+    "\u5ba2\u6237\u8fd9\u4e2a\u95ee\u9898\u53d1\u751f\u5728\u57fa\u6750\u3001\u8986\u76d6\u819c\u3001\u7eaf\u80f6\u8fd8\u662f\u8865\u5f3a\u4f4d\u7f6e\uff1f",
+    "\u5ba2\u6237\u7684\u5e94\u7528\u662f\u9759\u6001\u5f2f\u6298\u3001\u52a8\u6001\u5f2f\u6298\u3001\u8fde\u63a5\u5668\u63d2\u62d4\u8fd8\u662f\u666e\u901a\u4fdd\u62a4\uff1f",
+    "\u76ee\u524d\u4f7f\u7528\u7684\u6750\u6599\u7ed3\u6784\u548c\u538b\u5408\u6761\u4ef6\u662f\u4ec0\u4e48\uff1f",
+]
+
 PRESETS = {
     "intents": ["\u52a8\u6001\u5f2f\u6298", "\u9759\u6001\u5f2f\u6298", "\u4fdd\u62a4\u7ebf\u8def", "\u8d34\u8865\u5f3a", "\u5c42\u95f4\u7c98\u7ed3", "\u8010\u9ad8\u6e29"],
     "problems": ["\u8d77\u6ce1", "\u5206\u5c42", "\u6ea2\u80f6", "\u8865\u5f3a\u8131\u843d", "\u5f2f\u6298\u65ad\u7ebf", "\u5f00\u7a97\u504f\u4f4d"],
@@ -111,8 +117,21 @@ def advise_material(text: str) -> dict:
         if score:
             scored.append((score, key, family))
 
+    problem_risks = [risk for keyword, risk in PROBLEM_RISKS.items() if _contains(source, keyword)]
     if not scored:
-        scored.append((1, "coverlay", FAMILIES["coverlay"]))
+        return {
+            "query": source,
+            "primary_family": "\u5f85\u5224\u65ad",
+            "secondary_families": [],
+            "score": 0,
+            "why": "\u5ba2\u6237\u63cf\u8ff0\u4e2d\u8fd8\u6ca1\u6709\u8db3\u591f\u7684\u6750\u6599\u7528\u9014\u7ebf\u7d22\uff0c\u5148\u8ffd\u95ee\u5e94\u7528\u4f4d\u7f6e\u3001\u7ed3\u6784\u548c\u5de5\u827a\u6761\u4ef6\uff0c\u518d\u5224\u65ad\u662f\u8986\u76d6\u819c\u3001\u7eaf\u80f6\u3001\u8865\u5f3a\u8fd8\u662fFCCL\u3002",
+            "questions": UNCLEAR_QUESTIONS,
+            "risk_checks": problem_risks,
+            "search_terms": ["\u6750\u6599\u7528\u9014", "\u5de5\u827a\u95ee\u9898", "\u5ba2\u6237\u5e94\u7528"],
+            "learning_topics": ["FPC\u6750\u6599\u9009\u578b\u95ee\u8bca", "\u5de5\u827a\u95ee\u9898\u6392\u67e5"],
+            "document_needs": ["TDS", "\u5de5\u827a\u6761\u4ef6", "\u5ba2\u6237\u53e0\u6784"],
+            "matches": [],
+        }
 
     family_priority = {"stiffener": 0, "coverlay": 1, "adhesive": 2, "fccl": 3}
     scored.sort(key=lambda item: (-item[0], family_priority.get(item[1], 99), item[1]))
@@ -122,8 +141,8 @@ def advise_material(text: str) -> dict:
         secondary.append("\u7eaf\u80f6 / Bonding Sheet")
 
     risk_checks = list(primary["risks"])
-    for keyword, risk in PROBLEM_RISKS.items():
-        if _contains(source, keyword) and risk not in risk_checks:
+    for risk in problem_risks:
+        if risk not in risk_checks:
             risk_checks.append(risk)
 
     return {

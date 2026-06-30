@@ -48,6 +48,34 @@ class AdvisorTest(unittest.TestCase):
         self.assertEqual(advice["primary_family"], "\u5f85\u5224\u65ad")
         self.assertIn("\u63cf\u8ff0\u5ba2\u6237\u5e94\u7528", advice["why"])
 
+    def test_ambiguous_problem_does_not_default_to_coverlay(self):
+        advice = advise_material("\u5ba2\u6237\u53ea\u8bf4\u8d77\u6ce1\u548c\u5206\u5c42")
+
+        self.assertEqual(advice["primary_family"], "\u5f85\u5224\u65ad")
+        self.assertIn("\u8d77\u6ce1", " ".join(advice["risk_checks"]))
+        self.assertIn("\u5e94\u7528", " ".join(advice["questions"]))
+
+    def test_visible_presets_are_not_confident_wrong_defaults(self):
+        presets = advice_presets()
+        expected = {
+            "\u52a8\u6001\u5f2f\u6298": "FCCL / \u57fa\u6750",
+            "\u9759\u6001\u5f2f\u6298": "\u5f85\u5224\u65ad",
+            "\u4fdd\u62a4\u7ebf\u8def": "\u8986\u76d6\u819c / Coverlay",
+            "\u8d34\u8865\u5f3a": "PI\u8865\u5f3a / Stiffener",
+            "\u5c42\u95f4\u7c98\u7ed3": "\u7eaf\u80f6 / Bonding Sheet",
+            "\u8010\u9ad8\u6e29": "\u5f85\u5224\u65ad",
+            "\u8d77\u6ce1": "\u5f85\u5224\u65ad",
+            "\u5206\u5c42": "\u5f85\u5224\u65ad",
+            "\u6ea2\u80f6": "\u8986\u76d6\u819c / Coverlay",
+            "\u8865\u5f3a\u8131\u843d": "PI\u8865\u5f3a / Stiffener",
+            "\u5f2f\u6298\u65ad\u7ebf": "FCCL / \u57fa\u6750",
+            "\u5f00\u7a97\u504f\u4f4d": "\u8986\u76d6\u819c / Coverlay",
+        }
+
+        for chip in presets["intents"] + presets["problems"]:
+            with self.subTest(chip=chip):
+                self.assertEqual(advise_material(chip)["primary_family"], expected[chip])
+
     def test_advice_presets_returns_common_chips(self):
         presets = advice_presets()
 
