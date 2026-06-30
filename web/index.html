@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>材料学习助手</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">M</div>
+        <div>
+          <strong>材料学习助手</strong>
+          <span>Material Workbench</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="主导航">
+        <button class="nav-item active" type="button"><span aria-hidden="true">⌕</span>查询</button>
+        <button class="nav-item" type="button"><span aria-hidden="true">▤</span>产品库</button>
+        <button class="nav-item" type="button"><span aria-hidden="true">◫</span>学习路径</button>
+        <button class="nav-item" type="button"><span aria-hidden="true">□</span>资料库</button>
+        <button class="nav-item" type="button"><span aria-hidden="true">◇</span>客户问答</button>
+      </nav>
+
+      <section class="progress-card" aria-label="学习完成度">
+        <div class="progress-head"><strong>新人进度</strong><b>38%</b></div>
+        <span class="progress-track"><span style="width:38%"></span></span>
+        <p>今日：8 个待学型号；缺资料：17 个产品。</p>
+      </section>
+
+      <section class="category-list">
+        <h2>高频分类</h2>
+        <p><span>补强片</span><b>42</b></p>
+        <p><span>覆盖膜</span><b>18</b></p>
+        <p><span>纯胶膜</span><b>23</b></p>
+        <p><span>基材/FCCL</span><b>31</b></p>
+        <p><span>有沢</span><b>资料</b></p>
+      </section>
+    </aside>
+
+    <main class="workspace">
+      <header class="mobile-topbar">
+        <strong>材料学习助手</strong>
+        <button type="button" aria-label="菜单">☰</button>
+      </header>
+
+      <section class="command-bar" aria-label="搜索命令栏">
+        <label class="search-box">
+          <span aria-hidden="true">⌕</span>
+          <input id="searchInput" type="search" value="AUJ2001" aria-label="搜索内部编码、规格或供应商">
+        </label>
+        <select id="searchScope" aria-label="搜索范围">
+          <option value="product">产品</option>
+          <option value="document">资料</option>
+        </select>
+        <button id="searchButton" class="primary" type="button">查询</button>
+        <button id="syncButton" type="button">同步</button>
+        <button id="exportButton" type="button">导出</button>
+      </section>
+
+      <nav class="mobile-tabs" aria-label="移动端分段视图">
+        <button class="active" data-tab="product" type="button">产品</button>
+        <button data-tab="learning" type="button">学习</button>
+        <button data-tab="documents" type="button">资料</button>
+        <button data-tab="customers" type="button">客户</button>
+      </nav>
+
+      <section id="statusPanel" class="status-panel" aria-live="polite">
+        <strong>准备就绪</strong>
+        <span>导入库存表后，搜索内部编码即可查看产品、学习解释和资料状态。</span>
+      </section>
+
+      <section id="resultArea" class="result-area">
+        <article class="panel product-card">
+          <div class="panel-head">
+            <div>
+              <span class="meta">PRODUCT</span>
+              <h1>等待查询</h1>
+              <p>输入内部编码、型号、规格或资料关键词。</p>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
+
