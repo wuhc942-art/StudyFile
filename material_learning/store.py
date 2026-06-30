@@ -5,6 +5,9 @@ from pathlib import Path
 import sqlite3
 
 
+VALID_LEARNING_STATUSES = {"new", "learning", "reviewing", "mastered"}
+
+
 class MaterialStore:
     def __init__(self, path: Path | str):
         self.path = Path(path)
@@ -55,11 +58,20 @@ class MaterialStore:
                     customer_ready TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS learning_status (
+                    internal_code TEXT PRIMARY KEY,
+                    status TEXT NOT NULL,
+                    review_count INTEGER NOT NULL,
+                    last_reviewed_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_products_name ON products(product_name);
                 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
                 CREATE INDEX IF NOT EXISTS idx_products_supplier ON products(supplier);
                 CREATE INDEX IF NOT EXISTS idx_documents_type ON documents(document_type);
                 CREATE INDEX IF NOT EXISTS idx_documents_name ON documents(file_name);
+                CREATE INDEX IF NOT EXISTS idx_learning_status_status ON learning_status(status);
                 """
             )
             self._migrate_movements_table(conn)
@@ -196,6 +208,51 @@ class MaterialStore:
                 (str(internal_code or "").strip(),),
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def learning_status_for_code(self, internal_code: str) -> dict:
+        code = str(internal_code or "").strip()
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """
+                SELECT internal_code, status, review_count, last_reviewed_at, updated_at
+                FROM learning_status
+                WHERE internal_code = ?
+                """,
+                (code,),
+            ).fetchone()
+        if row:
+            return dict(row)
+        return {
+            "internal_code": code,
+            "status": "new",
+            "review_count": 0,
+            "last_reviewed_at": "",
+            "updated_at": "",
+        }
+
+    def set_learning_status(self, internal_code: str, status: str) -> dict:
+        code = str(internal_code or "").strip()
+        value = str(status or "").strip()
+        if value not in VALID_LEARNING_STATUSES:
+            raise ValueError(f"Invalid learning status: {value}")
+        with closing(self._connect()) as conn:
+            conn.execute(
+                """
+                INSERT INTO learning_status (
+                    internal_code, status, review_count, last_reviewed_at, updated_at
+                ) VALUES (
+                    ?, ?, 1, datetime('now'), datetime('now')
+                )
+                ON CONFLICT(internal_code) DO UPDATE SET
+                    status=excluded.status,
+                    review_count=learning_status.review_count + 1,
+                    last_reviewed_at=excluded.last_reviewed_at,
+                    updated_at=excluded.updated_at
+                """,
+                (code, value),
+            )
+            conn.commit()
+        return self.learning_status_for_code(code)
 
     def save_documents(self, documents: list[dict]) -> None:
         with closing(self._connect()) as conn:
