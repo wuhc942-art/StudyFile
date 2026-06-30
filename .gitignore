@@ -13,3 +13,4 @@ uploads/
 reports/
 data/*.sqlite
 data/*.db
+server-smoke*.log
