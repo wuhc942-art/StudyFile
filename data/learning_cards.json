@@ -1,0 +1,80 @@
+[
+  {
+    "category": "补强片",
+    "summary": "补强片用于提升 FPC 局部硬度和装配支撑。",
+    "key_parameters": ["PI 厚度", "AD 胶厚", "宽度 W", "贴合位置"],
+    "sales_talk": "先确认客户贴合位置、硬度要求、厚度、宽度和是否需要报告资料。",
+    "common_questions": [
+      {
+        "question": "补强片和覆盖膜有什么区别？",
+        "answer": "补强片偏机械支撑和局部硬度，覆盖膜偏线路保护和绝缘。"
+      }
+    ],
+    "related_categories": ["覆盖膜", "纯胶膜"]
+  },
+  {
+    "category": "覆盖膜",
+    "summary": "覆盖膜用于 FPC 线路保护、绝缘和表面防护。",
+    "key_parameters": ["PI 厚度", "胶厚", "宽度", "耐温", "阻燃"],
+    "sales_talk": "沟通时重点确认线路保护要求、压合条件、胶厚和客户认证资料。",
+    "common_questions": [
+      {
+        "question": "覆盖膜选型先看什么？",
+        "answer": "先看 PI 和胶厚组合，再确认宽度、颜色、压合条件和认证要求。"
+      }
+    ],
+    "related_categories": ["补强片", "纯胶膜"]
+  },
+  {
+    "category": "纯胶膜",
+    "summary": "纯胶膜主要用于层间粘接或结构粘接。",
+    "key_parameters": ["胶厚 AD", "胶系", "宽度", "流动性"],
+    "sales_talk": "先确认粘接对象、胶厚、压合条件和是否需要低流动或特殊胶系。",
+    "common_questions": [
+      {
+        "question": "纯胶膜为什么没有 PI？",
+        "answer": "纯胶膜重点是胶层本身，不含 PI 膜基材。"
+      }
+    ],
+    "related_categories": ["覆盖膜", "基材 / FCCL"]
+  },
+  {
+    "category": "基材 / FCCL",
+    "summary": "基材或 FCCL 是 FPC 的基础导电和绝缘结构材料。",
+    "key_parameters": ["铜箔类型", "PI 厚度", "铜厚", "单双面"],
+    "sales_talk": "先确认客户需要单面还是双面、铜箔类型、铜厚和 PI 厚度。",
+    "common_questions": [
+      {
+        "question": "FCCL 和补强片有什么关系？",
+        "answer": "FCCL 是线路基础材料，补强片是局部支撑材料，使用位置和功能不同。"
+      }
+    ],
+    "related_categories": ["补强片", "覆盖膜"]
+  },
+  {
+    "category": "屏蔽膜",
+    "summary": "屏蔽膜用于降低电磁干扰并提升信号稳定性。",
+    "key_parameters": ["屏蔽效能", "厚度", "接地方式", "压合条件"],
+    "sales_talk": "先确认客户 EMI 问题、屏蔽效能要求和结构空间。",
+    "common_questions": [
+      {
+        "question": "屏蔽膜主要解决什么问题？",
+        "answer": "主要解决电磁干扰和信号稳定性问题。"
+      }
+    ],
+    "related_categories": ["基材 / FCCL"]
+  },
+  {
+    "category": "有沢材料",
+    "summary": "有沢材料是代理材料，需要按供应商资料和客户应用场景管理。",
+    "key_parameters": ["供应商型号", "材料类型", "认证资料", "客户应用"],
+    "sales_talk": "先确认有沢原厂型号、对应内部编码、客户用途和可发资料版本。",
+    "common_questions": [
+      {
+        "question": "有沢材料资料怎么发客户？",
+        "answer": "先确认资料状态是客户可发版，再按产品或系列发送对应报告。"
+      }
+    ],
+    "related_categories": ["补强片", "覆盖膜", "基材 / FCCL"]
+  }
+]
