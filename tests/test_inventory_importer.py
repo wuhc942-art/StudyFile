@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from material_learning.inventory_importer import import_inventory
+from material_learning.inventory_importer import import_inventory, import_product_code_workbook, period_from_workbook_name
 from tests.test_xlsx_reader import write_xlsx
 
 
@@ -54,6 +54,10 @@ class InventoryImporterTest(unittest.TestCase):
             self.assertEqual(result.products[0]["category"], "补强片")
             self.assertEqual(result.movements[0]["closing_qty"], 187.5)
 
+    def test_period_from_workbook_name_normalizes_chinese_months(self):
+        self.assertEqual(period_from_workbook_name("产品进出存2026年6月份.xlsx"), "2026-06")
+        self.assertEqual(period_from_workbook_name("产品进出存2026年10月份.xlsx"), "2026-10")
+
     def test_import_inventory_requires_monthly_sheet(self):
         with tempfile.TemporaryDirectory() as tmp:
             workbook = Path(tmp) / "inventory.xlsx"
@@ -62,7 +66,49 @@ class InventoryImporterTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "进出存月报表"):
                 import_inventory(workbook)
 
+    def test_import_inventory_rejects_duplicate_product_codes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workbook = Path(tmp) / "inventory.xlsx"
+            rows = [
+                ["产品编码", "产品名称", "产品规格", "单位", "上月结存", "本月进货", "本月出货", "本月结存"],
+                ["AUJ2001", "KTS-A", "宇部补强，PI=2mil,AD=25um,W250mm", "㎡", 1, 2, 3, 4],
+                ["AUJ2001", "KTS-B", "宇部补强，PI=2mil,AD=25um,W250mm", "㎡", 1, 2, 3, 4],
+            ]
+            write_xlsx(workbook, {"进出存月报表": rows})
+
+            with self.assertRaisesRegex(ValueError, "Duplicate product code: AUJ2001"):
+                import_inventory(workbook)
+
+    def test_import_inventory_requires_movement_columns(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workbook = Path(tmp) / "inventory.xlsx"
+            write_xlsx(
+                workbook,
+                {"进出存月报表": [["产品编码", "产品名称", "产品规格"], ["AUJ2001", "KTS-A", "补强"]]},
+            )
+
+            with self.assertRaisesRegex(ValueError, "Missing required columns"):
+                import_inventory(workbook)
+
+    def test_import_product_code_workbook_reads_sheet1(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workbook = Path(tmp) / "codes.xlsx"
+            write_xlsx(
+                workbook,
+                {
+                    "Sheet1": [
+                        ["ignore"],
+                        ["型号核对", "内部编码", "品  名", "规  格", "单位", "分类", "产品别"],
+                        ["1", "AUJ2001", "KTS-PI2025UIH1-2", "宇部补强，PI=2mil,AD=25um,W250mm", "㎡", "A", "补强片"],
+                    ]
+                },
+            )
+
+            result = import_product_code_workbook(workbook)
+
+            self.assertEqual(result.products[0]["internal_code"], "AUJ2001")
+            self.assertEqual(result.products[0]["category"], "补强片")
+
 
 if __name__ == "__main__":
     unittest.main()
-

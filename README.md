@@ -14,10 +14,10 @@ Open `http://127.0.0.1:8787/`.
 ## Import Inventory
 
 ```powershell
-python -m material_learning.app_server --import-inventory "C:\Users\Administrator\Desktop\产品进出存2026年6月份.xlsx" --host 127.0.0.1 --port 8787
+python -m material_learning.app_server --import-inventory "C:\Users\Administrator\Desktop\产品进出存2026年6月份.xlsx" --import-product-codes "C:\Users\Administrator\Desktop\内部产品编码表-更新26.1.27.xlsx" --host 127.0.0.1 --port 8787
 ```
 
-After the server starts, search `AUJ2001` or another internal product code from the workbook.
+After the server starts, search `AUJ2001` or another internal product code from the workbook. Inventory imports keep monthly movement history; product-code imports enrich names, specs, categories, and units.
 
 ## Import Documents
 
@@ -35,4 +35,4 @@ If you pass `D:\AriFile\AriFile.rar` directly, the app records the archive as a 
 .\start_material_assistant.ps1
 ```
 
-The script imports the June 2026 inventory workbook when present, starts the local server, and opens the app in your browser.
+The script scans the Desktop for the June 2026 inventory workbook and the internal product-code workbook when present, starts the local server, and opens the app in your browser.

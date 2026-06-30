@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .document_indexer import scan_documents
-from .inventory_importer import import_inventory
+from .inventory_importer import import_inventory, import_product_code_workbook
 from .learning_content import card_for_category, load_learning_cards
 from .store import MaterialStore
 
@@ -24,9 +24,19 @@ def build_search_payload(store: MaterialStore, cards: list[dict], query: str) ->
     results = []
     for product in store.search(query):
         product["learning"] = card_for_category(cards, product.get("category", "其他"))
-        product["documents"] = store.documents_for_query(product.get("product_name", ""))[:6]
-        if not product["documents"]:
-            product["documents"] = store.documents_for_query(product.get("category", ""))[:6]
+        documents_by_id = {}
+        terms = [
+            product.get("internal_code", ""),
+            product.get("product_name", ""),
+            product.get("supplier", ""),
+            product.get("category", ""),
+        ]
+        for term in terms:
+            if not term:
+                continue
+            for document in store.documents_for_query(term):
+                documents_by_id[document["document_id"]] = document
+        product["documents"] = list(documents_by_id.values())[:6]
         results.append(product)
     return {"query": query, "results": results, "documents": store.documents_for_query(query)}
 
@@ -98,6 +108,7 @@ def main() -> int:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", default=8787, type=int)
     parser.add_argument("--import-inventory", type=Path, default=None)
+    parser.add_argument("--import-product-codes", type=Path, default=None)
     parser.add_argument("--import-documents", type=Path, default=None)
     args = parser.parse_args()
 
@@ -108,6 +119,10 @@ def main() -> int:
         store.save_products(imported.products)
         store.save_movements(imported.movements)
         print(f"Imported {len(imported.products)} products from {args.import_inventory}")
+    if args.import_product_codes:
+        imported = import_product_code_workbook(args.import_product_codes)
+        store.save_products(imported.products)
+        print(f"Imported {len(imported.products)} product codes from {args.import_product_codes}")
     if args.import_documents:
         documents = scan_documents(args.import_documents)
         store.save_documents(documents)

@@ -34,14 +34,15 @@ class MaterialStore:
                 );
 
                 CREATE TABLE IF NOT EXISTS product_movements (
-                    internal_code TEXT PRIMARY KEY,
+                    internal_code TEXT NOT NULL,
                     period TEXT NOT NULL,
                     opening_qty REAL NOT NULL,
                     in_qty REAL NOT NULL,
                     out_qty REAL NOT NULL,
                     closing_qty REAL NOT NULL,
                     safety_stock REAL NOT NULL,
-                    warning TEXT NOT NULL
+                    warning TEXT NOT NULL,
+                    PRIMARY KEY (internal_code, period)
                 );
 
                 CREATE TABLE IF NOT EXISTS documents (
@@ -61,7 +62,36 @@ class MaterialStore:
                 CREATE INDEX IF NOT EXISTS idx_documents_name ON documents(file_name);
                 """
             )
+            self._migrate_movements_table(conn)
             conn.commit()
+
+    def _migrate_movements_table(self, conn: sqlite3.Connection) -> None:
+        columns = conn.execute("PRAGMA table_info(product_movements)").fetchall()
+        primary_key = [column["name"] for column in sorted(columns, key=lambda item: item["pk"]) if column["pk"]]
+        if primary_key == ["internal_code", "period"]:
+            return
+        conn.executescript(
+            """
+            ALTER TABLE product_movements RENAME TO product_movements_legacy;
+            CREATE TABLE product_movements (
+                internal_code TEXT NOT NULL,
+                period TEXT NOT NULL,
+                opening_qty REAL NOT NULL,
+                in_qty REAL NOT NULL,
+                out_qty REAL NOT NULL,
+                closing_qty REAL NOT NULL,
+                safety_stock REAL NOT NULL,
+                warning TEXT NOT NULL,
+                PRIMARY KEY (internal_code, period)
+            );
+            INSERT OR REPLACE INTO product_movements (
+                internal_code, period, opening_qty, in_qty, out_qty, closing_qty, safety_stock, warning
+            )
+            SELECT internal_code, period, opening_qty, in_qty, out_qty, closing_qty, safety_stock, warning
+            FROM product_movements_legacy;
+            DROP TABLE product_movements_legacy;
+            """
+        )
 
     def save_products(self, products: list[dict]) -> None:
         with closing(self._connect()) as conn:
@@ -99,8 +129,7 @@ class MaterialStore:
                 ) VALUES (
                     :internal_code, :period, :opening_qty, :in_qty, :out_qty, :closing_qty, :safety_stock, :warning
                 )
-                ON CONFLICT(internal_code) DO UPDATE SET
-                    period=excluded.period,
+                ON CONFLICT(internal_code, period) DO UPDATE SET
                     opening_qty=excluded.opening_qty,
                     in_qty=excluded.in_qty,
                     out_qty=excluded.out_qty,
@@ -120,7 +149,13 @@ class MaterialStore:
                 """
                 SELECT p.*, m.period, m.opening_qty, m.in_qty, m.out_qty, m.closing_qty, m.safety_stock, m.warning
                 FROM products p
-                LEFT JOIN product_movements m ON m.internal_code = p.internal_code
+                LEFT JOIN product_movements m
+                  ON m.internal_code = p.internal_code
+                 AND m.period = (
+                    SELECT MAX(latest.period)
+                    FROM product_movements latest
+                    WHERE latest.internal_code = p.internal_code
+                 )
                 WHERE p.internal_code LIKE ?
                    OR p.product_name LIKE ?
                    OR p.product_spec LIKE ?
@@ -149,6 +184,19 @@ class MaterialStore:
             result.append(item)
         return result
 
+    def movements_for_code(self, internal_code: str) -> list[dict]:
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                """
+                SELECT internal_code, period, opening_qty, in_qty, out_qty, closing_qty, safety_stock, warning
+                FROM product_movements
+                WHERE internal_code = ?
+                ORDER BY period
+                """,
+                (str(internal_code or "").strip(),),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def save_documents(self, documents: list[dict]) -> None:
         with closing(self._connect()) as conn:
             conn.executemany(
@@ -162,8 +210,7 @@ class MaterialStore:
                     file_name=excluded.file_name,
                     document_type=excluded.document_type,
                     report_date=excluded.report_date,
-                    status=excluded.status,
-                    customer_ready=excluded.customer_ready
+                    status=excluded.status
                 """,
                 documents,
             )
