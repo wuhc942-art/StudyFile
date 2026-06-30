@@ -74,6 +74,19 @@
         <span>导入库存表后，搜索内部编码即可查看产品、学习解释和资料状态。</span>
       </section>
 
+      <section id="advisorPanel" class="advisor-panel" aria-label="客户需求诊断">
+        <div class="advisor-input">
+          <label for="advisorInput">
+            <strong>客户需求诊断</strong>
+            <span>输入客户应用、问题或选型要求</span>
+          </label>
+          <textarea id="advisorInput" rows="2" placeholder="例如：客户说连接器位置补强脱落，插拔后翘起来"></textarea>
+          <button id="advisorButton" type="button">诊断</button>
+        </div>
+        <div id="advisorChips" class="advisor-chips"></div>
+        <div id="advisorResult" class="advisor-result"></div>
+      </section>
+
       <section id="resultArea" class="result-area">
         <article class="panel product-card">
           <div class="panel-head">

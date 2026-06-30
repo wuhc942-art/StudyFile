@@ -282,6 +282,131 @@ select:focus-visible {
   background: #f0fbfb;
 }
 
+.advisor-panel {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  background: var(--surface);
+}
+
+.advisor-input {
+  display: grid;
+  grid-template-columns: 180px minmax(220px, 1fr) 90px;
+  gap: 8px;
+  align-items: center;
+}
+
+.advisor-input label span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.advisor-input textarea {
+  min-height: 44px;
+  resize: vertical;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--ink);
+  font: inherit;
+}
+
+.advisor-input textarea::placeholder {
+  color: var(--muted);
+}
+
+.advisor-input textarea:focus-visible {
+  outline: 3px solid rgb(8 127 140 / 0.25);
+  outline-offset: 2px;
+}
+
+.advisor-input button,
+.advisor-chips button,
+.advisor-term-list button {
+  min-height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.advisor-input button {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.advisor-input button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.advisor-chips,
+.advisor-term-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.advisor-chips button:hover,
+.advisor-term-list button:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.advisor-card {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.advisor-card .panel-head strong {
+  display: block;
+  margin-top: 2px;
+}
+
+.advisor-card p {
+  max-width: 75ch;
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.advisor-secondary {
+  color: var(--ink);
+}
+
+.advisor-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.advisor-columns section {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  background: var(--surface-muted);
+  font-size: 13px;
+}
+
+.advisor-columns ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.advisor-columns li {
+  margin-bottom: 4px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
 .result-area {
   display: grid;
   grid-template-columns: 1.05fr 1fr 330px;
@@ -547,6 +672,31 @@ h1 {
     background: var(--accent);
     color: #fff;
     font-weight: 900;
+  }
+
+  .advisor-input,
+  .advisor-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .advisor-panel {
+    padding: 9px;
+  }
+
+  .advisor-chips,
+  .advisor-term-list {
+    gap: 5px;
+  }
+
+  .advisor-chips button,
+  .advisor-term-list button {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-advisor-result .advisor-card {
+    border-top: 0;
+    padding-top: 0;
   }
 
   .result-area {

@@ -9,6 +9,10 @@ const els = {
   progressDetail: document.querySelector("#progressDetail"),
   todayQueue: document.querySelector("#todayQueue"),
   productLibrary: document.querySelector("#productLibrary"),
+  advisorInput: document.querySelector("#advisorInput"),
+  advisorButton: document.querySelector("#advisorButton"),
+  advisorChips: document.querySelector("#advisorChips"),
+  advisorResult: document.querySelector("#advisorResult"),
 };
 
 let currentProduct = null;
@@ -39,6 +43,70 @@ function escapeHtml(value) {
 function setStatus(kind, title, detail) {
   els.statusPanel.className = `status-panel ${kind || ""}`.trim();
   els.statusPanel.innerHTML = `<strong>${escapeHtml(title)}</strong><span>${escapeHtml(detail || "")}</span>`;
+}
+
+function renderAdvisor(advice) {
+  const terms = (advice.search_terms || []).map((term) =>
+    `<button type="button" data-advice-search="${escapeHtml(term)}">${escapeHtml(term)}</button>`
+  ).join("");
+  const secondary = (advice.secondary_families || []).length
+    ? `<p class="advisor-secondary">备选：${escapeHtml(advice.secondary_families.join(" / "))}</p>`
+    : "";
+  els.advisorResult.innerHTML = `
+    <article class="advisor-card">
+      <div class="panel-head">
+        <div>
+          <span class="meta">ADVISOR</span>
+          <strong>${escapeHtml(advice.primary_family)}</strong>
+        </div>
+        <span class="meta">Score ${escapeHtml(advice.score)}</span>
+      </div>
+      <p>${escapeHtml(advice.why)}</p>
+      ${secondary}
+      <div class="advisor-columns">
+        <section><b>追问客户</b><ul>${(advice.questions || []).map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul></section>
+        <section><b>风险确认</b><ul>${(advice.risk_checks || []).map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul></section>
+        <section><b>产品库搜索</b><div class="advisor-term-list">${terms}</div></section>
+      </div>
+    </article>`;
+}
+
+async function runAdvisor(text = els.advisorInput.value.trim()) {
+  els.advisorButton.disabled = true;
+  setStatus("", "诊断中", text || "等待客户需求描述");
+  try {
+    const response = await fetch(`/api/advice?q=${encodeURIComponent(text)}`);
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.error || "客户需求诊断失败");
+    }
+    renderAdvisor(payload.advice);
+    if (currentProduct && window.matchMedia("(max-width: 900px)").matches && activeTab === "customers") {
+      renderProductMobile(currentProduct);
+    }
+    setStatus("ready", "诊断完成", payload.advice.primary_family);
+  } catch (error) {
+    setStatus("error", "诊断失败", error.message);
+  } finally {
+    els.advisorButton.disabled = false;
+  }
+}
+
+async function loadAdvisorPresets() {
+  try {
+    const response = await fetch("/api/advice-presets");
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.error || "客户诊断预设读取失败");
+    }
+    const values = [...(payload.presets?.intents || []), ...(payload.presets?.problems || [])];
+    els.advisorChips.innerHTML = values.map((item) =>
+      `<button type="button" data-advice-chip="${escapeHtml(item)}">${escapeHtml(item)}</button>`
+    ).join("");
+  } catch (error) {
+    els.advisorChips.innerHTML = "";
+    setStatus("error", "预设读取失败", error.message);
+  }
 }
 
 function renderEmpty(message) {
@@ -327,7 +395,8 @@ function renderProductMobile(product) {
       <article class="panel insight-card">
         <strong>▲ 下一步</strong>
         <p>补齐资料状态，学习同系列产品差异。后续会接入客户发货画像。</p>
-      </article>`,
+      </article>
+      ${els.advisorResult.innerHTML ? `<article class="panel insight-card mobile-advisor-result">${els.advisorResult.innerHTML}</article>` : ""}`,
   };
   els.resultArea.innerHTML = panels[activeTab] || panels.product;
 }
@@ -384,6 +453,10 @@ els.button.addEventListener("click", search);
 els.input.addEventListener("keydown", (event) => {
   if (event.key === "Enter") search();
 });
+els.advisorButton.addEventListener("click", () => runAdvisor());
+els.advisorInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) runAdvisor();
+});
 
 els.tabs.forEach((tab) => {
   tab.addEventListener("click", () => {
@@ -420,9 +493,22 @@ els.resultArea.addEventListener("click", async (event) => {
 });
 
 document.addEventListener("click", async (event) => {
+  const adviceChip = event.target.closest("[data-advice-chip]");
+  const adviceSearch = event.target.closest("[data-advice-search]");
   const learningButton = event.target.closest("[data-learning-status]");
   const productButton = event.target.closest("[data-product-code]");
   try {
+    if (adviceChip) {
+      els.advisorInput.value = `${els.advisorInput.value} ${adviceChip.dataset.adviceChip}`.trim();
+      await runAdvisor();
+      return;
+    }
+    if (adviceSearch) {
+      els.input.value = adviceSearch.dataset.adviceSearch;
+      await search();
+      await loadProductLibrary(adviceSearch.dataset.adviceSearch);
+      return;
+    }
     if (learningButton) {
       const container = learningButton.closest("[data-learning-code]");
       if (container) {
@@ -440,3 +526,4 @@ document.addEventListener("click", async (event) => {
 
 loadLearningSummary();
 loadProductLibrary();
+loadAdvisorPresets();
