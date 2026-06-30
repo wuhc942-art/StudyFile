@@ -44,7 +44,27 @@ class AppServerTest(unittest.TestCase):
             self.assertEqual(payload["query"], "AUJ2001")
             self.assertEqual(payload["results"][0]["learning"]["summary"], "用于支撑")
 
+    def test_build_search_payload_includes_document_matches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = MaterialStore(Path(tmp) / "app.sqlite")
+            store.ensure_schema()
+            store.save_documents(
+                [
+                    {
+                        "file_path": str(Path(tmp) / "AriFile.rar"),
+                        "file_name": "AriFile.rar",
+                        "document_type": "ARCHIVE",
+                        "report_date": "",
+                        "status": "needs_extraction",
+                        "customer_ready": "false",
+                    }
+                ]
+            )
+
+            payload = build_search_payload(store, [], "ARCHIVE")
+
+            self.assertEqual(payload["documents"][0]["document_type"], "ARCHIVE")
+
 
 if __name__ == "__main__":
     unittest.main()
-

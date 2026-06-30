@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -27,7 +28,24 @@ def build_search_payload(store: MaterialStore, cards: list[dict], query: str) ->
         if not product["documents"]:
             product["documents"] = store.documents_for_query(product.get("category", ""))[:6]
         results.append(product)
-    return {"query": query, "results": results}
+    return {"query": query, "results": results, "documents": store.documents_for_query(query)}
+
+
+def build_open_document_payload(store: MaterialStore, document_id: int, open_file: bool = True) -> dict:
+    document = store.document_by_id(document_id)
+    if not document:
+        return {"ok": False, "error": "document not found", "document_id": document_id}
+    path = Path(document["file_path"])
+    if not path.exists():
+        return {
+            "ok": False,
+            "error": f"file not found: {path}",
+            "document_id": document_id,
+            "file_path": str(path),
+        }
+    if open_file and os.name == "nt":
+        os.startfile(str(path))  # type: ignore[attr-defined]
+    return {"ok": True, "document_id": document_id, "file_path": str(path)}
 
 
 class MaterialLearningHandler(SimpleHTTPRequestHandler):
@@ -56,6 +74,10 @@ class MaterialLearningHandler(SimpleHTTPRequestHandler):
                     "customer_ready": "true" if ready else "false",
                 }
             )
+        if parsed.path == "/api/open-document":
+            params = parse_qs(parsed.query)
+            document_id = int(params.get("id", ["0"])[0])
+            return self._json(build_open_document_payload(self.store, document_id))
         return super().do_GET()
 
     def _json(self, payload: dict, status: int = 200) -> None:

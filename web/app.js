@@ -36,6 +36,35 @@ function renderEmpty(message) {
   `;
 }
 
+function renderDocumentResults(query, documents) {
+  els.resultArea.innerHTML = `
+    <article class="panel">
+      <div class="panel-head">
+        <div>
+          <span class="meta">DOCUMENTS</span>
+          <h1>资料结果</h1>
+          <p>${escapeHtml(query)} · ${documents.length} 项</p>
+        </div>
+      </div>
+      <div class="doc-grid">
+        ${documents.map((doc) => {
+          const tone = doc.customer_ready === "true" ? "ready" : (doc.status === "ready" ? "warning" : "error");
+          const label = doc.customer_ready === "true" ? "客户可发" : (doc.status === "ready" ? "待标记" : doc.status);
+          return `
+            <div class="doc-tile ${tone}">
+              <b>${escapeHtml(doc.document_type)}</b><br>
+              <span>${escapeHtml(doc.file_name)} · ${escapeHtml(label)}</span>
+              <div class="doc-actions">
+                <button class="doc-action" type="button" data-doc-open="${escapeHtml(doc.document_id)}">打开</button>
+                <button class="doc-action" type="button" data-doc-ready="${escapeHtml(doc.document_id)}">标记可发</button>
+              </div>
+            </div>`;
+        }).join("")}
+      </div>
+    </article>
+  `;
+}
+
 function metric(label, value) {
   return `<div class="metric"><span>${escapeHtml(label)}</span><br><b>${escapeHtml(value ?? "-")}</b></div>`;
 }
@@ -48,7 +77,18 @@ function documentTiles(product) {
   return documents.map((doc) => {
     const tone = doc.customer_ready === "true" ? "ready" : (doc.status === "ready" ? "warning" : "error");
     const label = doc.customer_ready === "true" ? "客户可发" : (doc.status === "ready" ? "待标记" : "需确认");
-    return `<div class="doc-tile ${tone}"><b>${escapeHtml(doc.document_type)}</b><br><span>${escapeHtml(label)}</span></div>`;
+    const readyAction = doc.customer_ready === "true"
+      ? ""
+      : `<button class="doc-action" type="button" data-doc-ready="${escapeHtml(doc.document_id)}">标记可发</button>`;
+    return `
+      <div class="doc-tile ${tone}">
+        <b>${escapeHtml(doc.document_type)}</b><br>
+        <span>${escapeHtml(label)}</span>
+        <div class="doc-actions">
+          <button class="doc-action" type="button" data-doc-open="${escapeHtml(doc.document_id)}">打开</button>
+          ${readyAction}
+        </div>
+      </div>`;
   }).join("");
 }
 
@@ -173,6 +213,12 @@ async function search() {
     const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
     const payload = await response.json();
     if (!payload.results || !payload.results.length) {
+      if (payload.documents && payload.documents.length) {
+        currentProduct = null;
+        renderDocumentResults(query, payload.documents);
+        setStatus("ready", "已找到资料", `${payload.documents.length} 项资料匹配 ${query}`);
+        return;
+      }
       currentProduct = null;
       renderEmpty(`没有找到：${query}`);
       setStatus("error", "没有结果", "请确认已经导入库存表，或换一个编码/型号关键词。");
@@ -203,4 +249,26 @@ els.tabs.forEach((tab) => {
 
 window.addEventListener("resize", () => {
   if (currentProduct) renderProduct(currentProduct);
+});
+
+els.resultArea.addEventListener("click", async (event) => {
+  const openButton = event.target.closest("[data-doc-open]");
+  const readyButton = event.target.closest("[data-doc-ready]");
+  try {
+    if (openButton) {
+      const id = openButton.dataset.docOpen;
+      const response = await fetch(`/api/open-document?id=${encodeURIComponent(id)}`);
+      const payload = await response.json();
+      setStatus(payload.ok ? "ready" : "error", payload.ok ? "已打开资料" : "打开失败", payload.file_path || payload.error);
+    }
+    if (readyButton) {
+      const id = readyButton.dataset.docReady;
+      const response = await fetch(`/api/mark-document-ready?id=${encodeURIComponent(id)}&ready=true`);
+      const payload = await response.json();
+      setStatus(payload.ok ? "ready" : "error", payload.ok ? "已标记客户可发" : "标记失败", `资料 ID ${id}`);
+      if (currentProduct) search();
+    }
+  } catch (error) {
+    setStatus("error", "资料操作失败", error.message);
+  }
 });

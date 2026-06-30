@@ -184,6 +184,18 @@ class MaterialStore:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def document_by_id(self, document_id: int) -> dict | None:
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """
+                SELECT document_id, file_path, file_name, document_type, report_date, status, customer_ready
+                FROM documents
+                WHERE document_id = ?
+                """,
+                (int(document_id),),
+            ).fetchone()
+        return dict(row) if row else None
+
     def set_document_customer_ready(self, document_id: int, ready: bool) -> None:
         with closing(self._connect()) as conn:
             conn.execute(

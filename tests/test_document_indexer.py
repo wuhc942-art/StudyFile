@@ -23,7 +23,17 @@ class DocumentIndexerTest(unittest.TestCase):
             self.assertEqual(docs[0]["document_type"], "MSDS")
             self.assertEqual(docs[0]["status"], "ready")
 
+    def test_scan_documents_reports_archive_as_needs_extraction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "AriFile.rar"
+            archive.write_bytes(b"rar")
+
+            docs = scan_documents(archive)
+
+            self.assertEqual(len(docs), 1)
+            self.assertEqual(docs[0]["document_type"], "ARCHIVE")
+            self.assertEqual(docs[0]["status"], "needs_extraction")
+
 
 if __name__ == "__main__":
     unittest.main()
-

@@ -46,6 +46,17 @@ def classify_document(file_name: str) -> dict[str, str]:
 
 def scan_documents(root: Path | str) -> list[dict]:
     base = Path(root)
+    if base.is_file() and base.suffix.lower() in {".rar", ".zip"}:
+        item = {
+            "file_path": str(base),
+            "file_name": base.name,
+            "document_type": "ARCHIVE",
+            "report_date": "",
+            "status": "needs_extraction",
+            "customer_ready": "false",
+        }
+        return [item]
+
     docs: list[dict] = []
     for path in base.rglob("*"):
         if not path.is_file():
@@ -58,4 +69,3 @@ def scan_documents(root: Path | str) -> list[dict]:
         item["file_path"] = str(path)
         docs.append(item)
     return sorted(docs, key=lambda item: item["file_path"])
-

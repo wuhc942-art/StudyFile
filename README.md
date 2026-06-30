@@ -11,3 +11,28 @@ python -m material_learning.app_server --host 127.0.0.1 --port 8787
 
 Open `http://127.0.0.1:8787/`.
 
+## Import Inventory
+
+```powershell
+python -m material_learning.app_server --import-inventory "C:\Users\Administrator\Desktop\产品进出存2026年6月份.xlsx" --host 127.0.0.1 --port 8787
+```
+
+After the server starts, search `AUJ2001` or another internal product code from the workbook.
+
+## Import Documents
+
+The app can import an extracted document folder:
+
+```powershell
+python -m material_learning.app_server --import-documents "D:\AriFile\extracted" --host 127.0.0.1 --port 8787
+```
+
+If you pass `D:\AriFile\AriFile.rar` directly, the app records the archive as a file that needs extraction. Extracting the archive first gives better document matching.
+
+## One-Click Local Start
+
+```powershell
+.\start_material_assistant.ps1
+```
+
+The script imports the June 2026 inventory workbook when present, starts the local server, and opens the app in your browser.
