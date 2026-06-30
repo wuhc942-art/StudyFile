@@ -18,6 +18,12 @@ class AdvisorTest(unittest.TestCase):
         self.assertIn("\u7eaf\u80f6 / Bonding Sheet", advice["secondary_families"])
         self.assertIn("\u538b\u5408\u6e29\u5ea6", " ".join(advice["questions"]))
 
+    def test_stiffener_peeling_alone_prioritizes_stiffener(self):
+        advice = advise_material("\u5ba2\u6237\u8bf4\u8865\u5f3a\u8131\u843d")
+
+        self.assertEqual(advice["primary_family"], "PI\u8865\u5f3a / Stiffener")
+        self.assertIn("\u7eaf\u80f6 / Bonding Sheet", advice["secondary_families"])
+
     def test_layer_bonding_recommends_pure_adhesive(self):
         advice = advise_material("\u591a\u5c42\u8f6f\u677f\u5c42\u95f4\u7c98\u7ed3\uff0c\u7eaf\u80f6\u538b\u5408\u540e\u8981\u53ef\u9760")
 

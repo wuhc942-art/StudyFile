@@ -18,7 +18,7 @@ FAMILIES = {
     },
     "stiffener": {
         "name": "PI\u8865\u5f3a / Stiffener",
-        "keywords": ["\u8865\u5f3a", "\u8fde\u63a5\u5668", "\u91d1\u624b\u6307", "\u63d2\u62d4", "\u710a\u76d8\u652f\u6491", "\u786c\u5ea6", "stiffener", "\u7fd8\u8d77\u6765"],
+        "keywords": ["\u8865\u5f3a", "\u8fde\u63a5\u5668", "\u91d1\u624b\u6307", "\u63d2\u62d4", "\u710a\u76d8\u652f\u6491", "\u786c\u5ea6", "\u8865\u5f3a\u8131\u843d", "stiffener", "\u7fd8\u8d77\u6765"],
         "why": "\u5ba2\u6237\u91cd\u70b9\u5728\u5c40\u90e8\u673a\u68b0\u652f\u6491\u6216\u63d2\u62d4\u533a\u57df\u53ef\u9760\u6027\uff0c\u4f18\u5148\u5224\u65ad\u8865\u5f3a\u6750\u6599\u3002",
         "questions": [
             "\u8865\u5f3a\u4f4d\u7f6e\u662f\u8fde\u63a5\u5668\u3001\u710a\u76d8\u8fd8\u662f\u91d1\u624b\u6307\uff1f",
@@ -114,7 +114,8 @@ def advise_material(text: str) -> dict:
     if not scored:
         scored.append((1, "coverlay", FAMILIES["coverlay"]))
 
-    scored.sort(key=lambda item: (-item[0], item[1]))
+    family_priority = {"stiffener": 0, "coverlay": 1, "adhesive": 2, "fccl": 3}
+    scored.sort(key=lambda item: (-item[0], family_priority.get(item[1], 99), item[1]))
     primary_score, primary_key, primary = scored[0]
     secondary = [family["name"] for _, key, family in scored[1:3] if key != primary_key]
     if primary_key == "stiffener" and "\u7eaf\u80f6 / Bonding Sheet" not in secondary:
