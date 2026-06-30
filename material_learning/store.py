@@ -254,6 +254,110 @@ class MaterialStore:
             conn.commit()
         return self.learning_status_for_code(code)
 
+    def _document_state_for_product(self, conn: sqlite3.Connection, product: dict) -> str:
+        terms = [
+            product.get("internal_code", ""),
+            product.get("product_name", ""),
+            product.get("supplier", ""),
+            product.get("category", ""),
+        ]
+        docs_by_id = {}
+        for term in terms:
+            text = f"%{str(term or '').strip()}%"
+            for row in conn.execute(
+                """
+                SELECT document_id, status, customer_ready
+                FROM documents
+                WHERE file_name LIKE ? OR document_type LIKE ?
+                """,
+                (text, text),
+            ).fetchall():
+                docs_by_id[row["document_id"]] = dict(row)
+        docs = list(docs_by_id.values())
+        if not docs:
+            return "missing"
+        if any(doc["customer_ready"] == "true" for doc in docs):
+            return "customer_ready"
+        if any(doc["status"] == "ready" for doc in docs):
+            return "ready"
+        return "needs_extraction"
+
+    def product_rows(self, query: str = "", category: str = "", status: str = "", limit: int = 80) -> list[dict]:
+        safe_limit = max(1, min(int(limit or 80), 200))
+        filters = []
+        params: list[str | int] = []
+        text = str(query or "").strip()
+        if text:
+            like = f"%{text}%"
+            filters.append(
+                "(p.internal_code LIKE ? OR p.product_name LIKE ? OR p.product_spec LIKE ? "
+                "OR p.category LIKE ? OR p.supplier LIKE ?)"
+            )
+            params.extend([like, like, like, like, like])
+        if category:
+            filters.append("p.category = ?")
+            params.append(category)
+        if status:
+            if status not in VALID_LEARNING_STATUSES:
+                raise ValueError(f"Invalid learning status: {status}")
+            filters.append("COALESCE(ls.status, 'new') = ?")
+            params.append(status)
+        where = "WHERE " + " AND ".join(filters) if filters else ""
+        params.append(safe_limit)
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                f"""
+                SELECT p.*, m.period, m.opening_qty, m.in_qty, m.out_qty, m.closing_qty, m.safety_stock, m.warning,
+                       COALESCE(ls.status, 'new') AS learning_state,
+                       COALESCE(ls.review_count, 0) AS review_count,
+                       COALESCE(ls.last_reviewed_at, '') AS last_reviewed_at,
+                       COALESCE(ls.updated_at, '') AS learning_updated_at
+                FROM products p
+                LEFT JOIN product_movements m
+                  ON m.internal_code = p.internal_code
+                 AND m.period = (
+                    SELECT MAX(latest.period)
+                    FROM product_movements latest
+                    WHERE latest.internal_code = p.internal_code
+                 )
+                LEFT JOIN learning_status ls ON ls.internal_code = p.internal_code
+                {where}
+                ORDER BY
+                  CASE COALESCE(ls.status, 'new')
+                    WHEN 'new' THEN 0
+                    WHEN 'learning' THEN 1
+                    WHEN 'reviewing' THEN 2
+                    WHEN 'mastered' THEN 3
+                    ELSE 4
+                  END,
+                  p.internal_code
+                LIMIT ?
+                """,
+                params,
+            ).fetchall()
+            result = []
+            for row in rows:
+                item = dict(row)
+                item["movement"] = {
+                    "period": item.pop("period"),
+                    "opening_qty": item.pop("opening_qty"),
+                    "in_qty": item.pop("in_qty"),
+                    "out_qty": item.pop("out_qty"),
+                    "closing_qty": item.pop("closing_qty"),
+                    "safety_stock": item.pop("safety_stock"),
+                    "warning": item.pop("warning"),
+                }
+                item["learning_status"] = {
+                    "internal_code": item["internal_code"],
+                    "status": item.pop("learning_state"),
+                    "review_count": item.pop("review_count"),
+                    "last_reviewed_at": item.pop("last_reviewed_at"),
+                    "updated_at": item.pop("learning_updated_at"),
+                }
+                item["document_state"] = self._document_state_for_product(conn, item)
+                result.append(item)
+            return result
+
     def save_documents(self, documents: list[dict]) -> None:
         with closing(self._connect()) as conn:
             conn.executemany(
