@@ -58,6 +58,38 @@ def build_open_document_payload(store: MaterialStore, document_id: int, open_fil
     return {"ok": True, "document_id": document_id, "file_path": str(path)}
 
 
+def _first(params: dict, name: str, default: str = "") -> str:
+    return params.get(name, [default])[0]
+
+
+def build_products_payload(store: MaterialStore, params: dict) -> dict:
+    products = store.product_rows(
+        query=_first(params, "q"),
+        category=_first(params, "category"),
+        status=_first(params, "status"),
+        limit=int(_first(params, "limit", "80") or "80"),
+    )
+    return {"products": products}
+
+
+def build_product_payload(store: MaterialStore, cards: list[dict], code: str) -> dict:
+    payload = build_search_payload(store, cards, code)
+    exact = next((item for item in payload["results"] if item["internal_code"] == code), None)
+    return {"product": exact, "query": code}
+
+
+def build_learning_summary(store: MaterialStore) -> dict:
+    rows = store.product_rows(limit=200)
+    counts = {"new": 0, "learning": 0, "reviewing": 0, "mastered": 0}
+    categories = {}
+    for row in rows:
+        state = row["learning_status"]["status"]
+        counts[state] = counts.get(state, 0) + 1
+        categories[row["category"]] = categories.get(row["category"], 0) + 1
+    queue = [row for row in rows if row["learning_status"]["status"] != "mastered"][:8]
+    return {"counts": counts, "categories": categories, "queue": queue}
+
+
 class MaterialLearningHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, store: MaterialStore, cards: list[dict], **kwargs):
         self.store = store
@@ -69,6 +101,26 @@ class MaterialLearningHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/search":
             query = parse_qs(parsed.query).get("q", [""])[0]
             return self._json(build_search_payload(self.store, self.cards, query))
+        if parsed.path == "/api/products":
+            try:
+                payload = build_products_payload(self.store, parse_qs(parsed.query))
+            except ValueError as error:
+                return self._json({"ok": False, "error": str(error)}, status=400)
+            return self._json(payload)
+        if parsed.path == "/api/product":
+            code = parse_qs(parsed.query).get("code", [""])[0]
+            return self._json(build_product_payload(self.store, self.cards, code))
+        if parsed.path == "/api/learning-summary":
+            return self._json(build_learning_summary(self.store))
+        if parsed.path == "/api/set-learning-status":
+            params = parse_qs(parsed.query)
+            code = params.get("code", [""])[0]
+            status = params.get("status", [""])[0]
+            try:
+                learning_status = self.store.set_learning_status(code, status)
+            except ValueError as error:
+                return self._json({"ok": False, "error": str(error)}, status=400)
+            return self._json({"ok": True, "learning_status": learning_status})
         if parsed.path == "/api/documents":
             query = parse_qs(parsed.query).get("q", [""])[0]
             return self._json({"documents": self.store.documents_for_query(query)})
