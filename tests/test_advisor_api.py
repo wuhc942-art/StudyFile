@@ -38,6 +38,36 @@ class AdvisorApiTest(unittest.TestCase):
 
         self.assertEqual(payload["advice"]["primary_family"], "PI\u8865\u5f3a / Stiffener")
 
+    def test_advice_payload_includes_evidence_when_profiles_match(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = MaterialStore(Path(tmp) / "app.sqlite")
+            store.ensure_schema()
+            source_doc = {
+                "file_path": str(Path(tmp) / "OKT-PI7025.pdf"),
+                "file_name": "OKT-PI7025.pdf",
+                "supplier": "OKT/KTS",
+                "material_family": "PI\u8865\u5f3a / Stiffener",
+                "document_type": "TDS",
+                "status": "indexed",
+            }
+            profile = {
+                "supplier": "OKT/KTS",
+                "material_family": "PI\u8865\u5f3a / Stiffener",
+                "material_name": "OKT-PI7025",
+                "series": "OKT-PI",
+                "application_summary": "",
+                "source_paths": [source_doc["file_path"]],
+                "review_status": "unreviewed",
+            }
+            store.save_source_documents([source_doc])
+            store.save_material_profiles([profile])
+
+            payload = build_advice_payload("\u5ba2\u6237\u8bf4\u8865\u5f3a\u8131\u843d", store=store)
+
+            self.assertEqual(
+                payload["advice"]["evidence_profiles"][0]["material_name"], "OKT-PI7025"
+            )
+
     def test_advice_route_returns_recommendation(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = MaterialStore(Path(tmp) / "app.sqlite")

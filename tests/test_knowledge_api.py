@@ -2,9 +2,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from material_learning.app_server import build_material_profiles_payload
+from material_learning.app_server import (
+    build_material_profile_payload,
+    build_material_profiles_payload,
+    seed_missing_parameters_for_store,
+)
 from material_learning.knowledge import import_knowledge_documents
 from material_learning.store import MaterialStore
+from tests.test_knowledge_store import SOURCE_DOC, a23f_profile
 
 
 class KnowledgeApiTest(unittest.TestCase):
@@ -78,6 +83,41 @@ class KnowledgeApiTest(unittest.TestCase):
             payload = build_material_profiles_payload(store, {"family": ["纯胶 / Bonding Sheet"]})
 
             self.assertEqual(payload["profiles"][0]["material_name"], "A23F")
+
+    def test_material_profile_route_returns_parameters(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = MaterialStore(Path(tmp) / "app.sqlite")
+            store.ensure_schema()
+            store.save_source_documents([SOURCE_DOC])
+            store.save_material_profiles([a23f_profile()])
+            profile = store.material_profiles(query="A23F")[0]
+            profile_id = profile["profile_id"]
+
+            store.save_material_parameters(
+                [
+                    {
+                        "profile_id": profile_id,
+                        "parameter_key": "tg",
+                        "label_zh": "Tg",
+                        "value": "待补充",
+                        "unit": "",
+                        "condition": "",
+                        "source_path": SOURCE_DOC["file_path"],
+                        "source_locator": "",
+                        "confidence": "seed",
+                        "review_status": "unreviewed",
+                    }
+                ]
+            )
+
+            seed_missing_parameters_for_store(store, [profile])
+            payload = build_material_profile_payload(store, {"id": [str(profile_id)]})
+
+            parameter_keys = {
+                parameter["parameter_key"] for parameter in payload["profile"]["parameters"]
+            }
+            self.assertIn("tg", parameter_keys)
+            self.assertIn("cte", parameter_keys)
 
 
 if __name__ == "__main__":

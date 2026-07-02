@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlparse
 from .advisor import advice_presets, advise_material
 from .document_indexer import scan_documents
 from .inventory_importer import import_inventory, import_product_code_workbook
-from .knowledge import import_knowledge_documents
+from .knowledge import import_knowledge_documents, seed_missing_parameters_for_profile
 from .learning_content import card_for_category, load_learning_cards
 from .store import MaterialStore
 
@@ -22,8 +22,31 @@ DB_PATH = DATA_ROOT / "material_learning.sqlite"
 CARDS_PATH = DATA_ROOT / "learning_cards.json"
 
 
-def build_advice_payload(query: str) -> dict:
-    return {"advice": advise_material(query)}
+def build_advice_payload(query: str, store: MaterialStore | None = None) -> dict:
+    advice = advise_material(query)
+    if store and advice["primary_family"] != "\u5f85\u5224\u65ad":
+        advice["evidence_profiles"] = store.material_profiles(
+            family=advice["primary_family"],
+            limit=5,
+        )
+        advice["missing_parameters"] = _missing_parameters_for_advice(advice)
+    else:
+        advice["evidence_profiles"] = []
+        advice["missing_parameters"] = []
+    return {"advice": advice}
+
+
+def _missing_parameters_for_advice(advice: dict) -> list[str]:
+    family = advice.get("primary_family", "")
+    if family == "PI\u8865\u5f3a / Stiffener":
+        return ["\u5265\u79bb\u5f3a\u5ea6", "\u80f6\u539a", "\u538b\u5408\u6761\u4ef6", "\u5f39\u6027\u6a21\u91cf"]
+    if family == "\u7eaf\u80f6 / Bonding Sheet":
+        return ["Tg", "CTE", "\u5265\u79bb\u5f3a\u5ea6", "\u6ea2\u80f6\u91cf", "\u538b\u5408\u6761\u4ef6"]
+    if family == "\u8986\u76d6\u819c / Coverlay":
+        return ["\u6ea2\u80f6\u91cf", "\u5265\u79bb\u5f3a\u5ea6", "\u5f00\u7a97\u6761\u4ef6", "\u538b\u5408\u6761\u4ef6"]
+    if family == "FCCL / \u57fa\u6750":
+        return ["CTE", "\u5265\u79bb\u5f3a\u5ea6", "\u94dc\u7b94\u7c7b\u578b", "\u52a8\u6001\u5f2f\u6298\u6761\u4ef6"]
+    return []
 
 
 def build_advice_presets_payload() -> dict:
@@ -92,6 +115,26 @@ def build_material_profiles_payload(store: MaterialStore, params: dict) -> dict:
     return {"profiles": profiles}
 
 
+def seed_missing_parameters_for_store(store: MaterialStore, profiles: list[dict]) -> None:
+    rows = []
+    for profile in profiles:
+        detail = store.material_profile(int(profile["profile_id"]))
+        if not detail or not detail.get("source_documents"):
+            continue
+        source_path = detail["source_documents"][0]["file_path"]
+        rows.extend(seed_missing_parameters_for_profile(detail, source_path))
+    if rows:
+        store.save_material_parameters(rows)
+
+
+def build_material_profile_payload(store: MaterialStore, params: dict) -> dict:
+    profile_id = int((params.get("id") or ["0"])[0] or 0)
+    profile = store.material_profile(profile_id)
+    if not profile:
+        raise ValueError("Material profile not found")
+    return {"profile": profile}
+
+
 def build_product_payload(store: MaterialStore, cards: list[dict], code: str) -> dict:
     payload = build_search_payload(store, cards, code)
     exact = next((item for item in payload["results"] if item["internal_code"] == code), None)
@@ -120,7 +163,7 @@ class MaterialLearningHandler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path == "/api/advice":
             query = parse_qs(parsed.query).get("q", [""])[0]
-            return self._json(build_advice_payload(query))
+            return self._json(build_advice_payload(query, store=self.store))
         if parsed.path == "/api/advice-presets":
             return self._json(build_advice_presets_payload())
         if parsed.path == "/api/search":
@@ -137,6 +180,12 @@ class MaterialLearningHandler(SimpleHTTPRequestHandler):
                 payload = build_material_profiles_payload(self.store, parse_qs(parsed.query))
             except ValueError as error:
                 return self._json({"ok": False, "error": str(error)}, status=400)
+            return self._json(payload)
+        if parsed.path == "/api/material-profile":
+            try:
+                payload = build_material_profile_payload(self.store, parse_qs(parsed.query))
+            except ValueError as error:
+                return self._json({"ok": False, "error": str(error)}, status=404)
             return self._json(payload)
         if parsed.path == "/api/product":
             code = parse_qs(parsed.query).get("code", [""])[0]
@@ -215,6 +264,18 @@ def main() -> int:
         imported = import_knowledge_documents(knowledge_path)
         store.save_source_documents(imported["documents"])
         store.save_material_profiles(imported["profiles"])
+        saved_profiles = []
+        for profile in imported["profiles"]:
+            matches = store.material_profiles(
+                query=profile.get("material_name", ""),
+                family=profile.get("material_family", ""),
+                supplier=profile.get("supplier", ""),
+                limit=10,
+            )
+            saved_profiles.extend(
+                match for match in matches if match["material_name"] == profile.get("material_name", "")
+            )
+        seed_missing_parameters_for_store(store, saved_profiles)
         if imported["parameters"]:
             store.save_material_parameters(imported["parameters"])
         print(
