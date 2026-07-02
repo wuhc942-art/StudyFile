@@ -124,6 +124,46 @@ class AdvisorApiTest(unittest.TestCase):
             self.assertIn("OKT-PI7025", evidence_names)
             self.assertNotIn("UNRELATED-PI9999", evidence_names)
 
+    def test_advice_payload_finds_relevant_profile_beyond_first_family_page(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = MaterialStore(Path(tmp) / "app.sqlite")
+            store.ensure_schema()
+            profiles = []
+            for index in range(1, 51):
+                profiles.append(
+                    {
+                        "supplier": "OKT/KTS",
+                        "material_family": "PI\u8865\u5f3a / Stiffener",
+                        "material_name": f"AAA-PI{index:04d}",
+                        "series": "AAA",
+                        "application_summary": "\u666e\u901a\u8865\u5f3a\u8d44\u6599",
+                        "source_paths": [],
+                        "review_status": "unreviewed",
+                    }
+                )
+            profiles.append(
+                {
+                    "supplier": "OKT/KTS",
+                    "material_family": "PI\u8865\u5f3a / Stiffener",
+                    "material_name": "ZZZ-PI7025",
+                    "series": "ZZZ",
+                    "application_summary": "\u8fde\u63a5\u5668\u4f4d\u7f6e\u8865\u5f3a\u8131\u843d",
+                    "source_paths": [],
+                    "review_status": "unreviewed",
+                }
+            )
+            store.save_material_profiles(profiles)
+
+            payload = build_advice_payload(
+                "\u5ba2\u6237\u8bf4\u8fde\u63a5\u5668\u4f4d\u7f6e\u8865\u5f3a\u8131\u843d",
+                store=store,
+            )
+
+            evidence_names = {
+                profile["material_name"] for profile in payload["advice"]["evidence_profiles"]
+            }
+            self.assertIn("ZZZ-PI7025", evidence_names)
+
     def test_advice_route_returns_recommendation(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = MaterialStore(Path(tmp) / "app.sqlite")

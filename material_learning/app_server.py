@@ -35,19 +35,18 @@ def build_advice_payload(query: str, store: MaterialStore | None = None) -> dict
 
 
 def _evidence_profiles_for_advice(store: MaterialStore, advice: dict) -> list[dict]:
-    advice_terms = _evidence_terms(
-        [
-            advice.get("query", ""),
-            *advice.get("search_terms", []),
-            *advice.get("learning_topics", []),
-            *advice.get("risk_checks", []),
-        ]
-    )
+    advice_values = [
+        advice.get("query", ""),
+        *advice.get("search_terms", []),
+        *advice.get("learning_topics", []),
+        *advice.get("risk_checks", []),
+    ]
+    advice_terms = _evidence_terms(advice_values)
     if not advice_terms:
         return []
 
     evidence = []
-    candidates = store.material_profiles(family=advice["primary_family"], limit=50)
+    candidates = _candidate_profiles_for_advice(store, advice, advice_values, advice_terms)
     for profile in candidates:
         detail = store.material_profile(int(profile["profile_id"])) or {}
         source_documents = detail.get("source_documents", [])
@@ -67,6 +66,45 @@ def _evidence_profiles_for_advice(store: MaterialStore, advice: dict) -> list[di
         if len(evidence) >= 5:
             break
     return evidence
+
+
+def _candidate_profiles_for_advice(
+    store: MaterialStore,
+    advice: dict,
+    advice_values: list[str],
+    advice_terms: set[str],
+) -> list[dict]:
+    candidates_by_id = {}
+    family = advice["primary_family"]
+    for term in _candidate_profile_query_terms(advice_values, advice_terms):
+        for profile in store.material_profiles(query=term, family=family, limit=50):
+            candidates_by_id.setdefault(profile["profile_id"], profile)
+    for profile in store.material_profiles(family=family, limit=20):
+        candidates_by_id.setdefault(profile["profile_id"], profile)
+    return list(candidates_by_id.values())
+
+
+def _candidate_profile_query_terms(advice_values: list[str], advice_terms: set[str]) -> list[str]:
+    terms = []
+    for value in advice_values:
+        text = str(value or "").strip()
+        if text:
+            terms.append(text)
+            terms.append(re.sub(r"^\s*\u5ba2\u6237(?:\u8bf4|\u53cd\u9988|\u63d0\u5230)?", "", text).strip())
+    terms.extend(sorted(advice_terms, key=len, reverse=True))
+
+    result = []
+    seen = set()
+    for term in terms:
+        normalized = str(term or "").strip()
+        if len(normalized) < 2:
+            continue
+        key = normalized.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append(normalized)
+    return result
 
 
 def _evidence_terms(values: list[str]) -> set[str]:
