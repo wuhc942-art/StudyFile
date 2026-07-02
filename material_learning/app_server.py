@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -25,15 +26,89 @@ CARDS_PATH = DATA_ROOT / "learning_cards.json"
 def build_advice_payload(query: str, store: MaterialStore | None = None) -> dict:
     advice = advise_material(query)
     if store and advice["primary_family"] != "\u5f85\u5224\u65ad":
-        advice["evidence_profiles"] = store.material_profiles(
-            family=advice["primary_family"],
-            limit=5,
-        )
+        advice["evidence_profiles"] = _evidence_profiles_for_advice(store, advice)
         advice["missing_parameters"] = _missing_parameters_for_advice(advice)
     else:
         advice["evidence_profiles"] = []
         advice["missing_parameters"] = []
     return {"advice": advice}
+
+
+def _evidence_profiles_for_advice(store: MaterialStore, advice: dict) -> list[dict]:
+    advice_terms = _evidence_terms(
+        [
+            advice.get("query", ""),
+            *advice.get("search_terms", []),
+            *advice.get("learning_topics", []),
+            *advice.get("risk_checks", []),
+        ]
+    )
+    if not advice_terms:
+        return []
+
+    evidence = []
+    candidates = store.material_profiles(family=advice["primary_family"], limit=50)
+    for profile in candidates:
+        detail = store.material_profile(int(profile["profile_id"])) or {}
+        source_documents = detail.get("source_documents", [])
+        profile_terms = _evidence_terms(
+            [
+                profile.get("material_name", ""),
+                profile.get("series", ""),
+                profile.get("application_summary", ""),
+                *(
+                    f"{document.get('file_name', '')} {document.get('file_path', '')}"
+                    for document in source_documents
+                ),
+            ]
+        )
+        if advice_terms.intersection(profile_terms):
+            evidence.append(profile)
+        if len(evidence) >= 5:
+            break
+    return evidence
+
+
+def _evidence_terms(values: list[str]) -> set[str]:
+    domain_terms = {
+        "\u8fde\u63a5\u5668",
+        "\u8865\u5f3a\u8131\u843d",
+        "\u91d1\u624b\u6307",
+        "\u63d2\u62d4",
+        "\u710a\u76d8",
+        "\u5265\u79bb\u5f3a\u5ea6",
+        "\u80f6\u539a",
+        "\u538b\u5408\u6761\u4ef6",
+        "\u5f39\u6027\u6a21\u91cf",
+        "\u5c42\u95f4\u7c98\u7ed3",
+        "\u7c98\u7ed3",
+        "\u8131\u843d",
+        "\u8d77\u6ce1",
+        "\u5206\u5c42",
+        "\u6ea2\u80f6",
+        "\u6ea2\u80f6\u91cf",
+        "\u6d41\u80f6",
+        "\u5f00\u7a97",
+        "\u5f00\u7a97\u6761\u4ef6",
+        "\u52a8\u6001\u5f2f\u6298",
+        "\u9759\u6001\u5f2f\u6298",
+        "\u5f2f\u6298\u65ad\u7ebf",
+        "\u94dc\u7b94",
+        "\u94dc\u7b94\u7c7b\u578b",
+        "\u57fa\u6750",
+        "\u8986\u76d6\u819c",
+        "\u7eaf\u80f6",
+        "bonding",
+        "coverlay",
+        "stiffener",
+        "fccl",
+        "cte",
+        "tg",
+    }
+    text = " ".join(str(value or "").lower() for value in values)
+    terms = {term.lower() for term in domain_terms if term.lower() in text}
+    terms.update(re.findall(r"[a-z]+(?:-[a-z0-9]+)*\d*", text))
+    return {term for term in terms if len(term) >= 2}
 
 
 def _missing_parameters_for_advice(advice: dict) -> list[str]:

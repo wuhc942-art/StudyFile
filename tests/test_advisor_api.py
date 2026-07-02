@@ -55,7 +55,7 @@ class AdvisorApiTest(unittest.TestCase):
                 "material_family": "PI\u8865\u5f3a / Stiffener",
                 "material_name": "OKT-PI7025",
                 "series": "OKT-PI",
-                "application_summary": "",
+                "application_summary": "\u8fde\u63a5\u5668\u4f4d\u7f6e\u8865\u5f3a\u8131\u843d",
                 "source_paths": [source_doc["file_path"]],
                 "review_status": "unreviewed",
             }
@@ -67,6 +67,62 @@ class AdvisorApiTest(unittest.TestCase):
             self.assertEqual(
                 payload["advice"]["evidence_profiles"][0]["material_name"], "OKT-PI7025"
             )
+
+    def test_advice_payload_excludes_unrelated_same_family_profiles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = MaterialStore(Path(tmp) / "app.sqlite")
+            store.ensure_schema()
+            source_docs = [
+                {
+                    "file_path": str(Path(tmp) / "OKT-PI7025.pdf"),
+                    "file_name": "OKT-PI7025.pdf",
+                    "supplier": "OKT/KTS",
+                    "material_family": "PI\u8865\u5f3a / Stiffener",
+                    "document_type": "TDS",
+                    "status": "indexed",
+                },
+                {
+                    "file_path": str(Path(tmp) / "UNRELATED-PI9999.pdf"),
+                    "file_name": "UNRELATED-PI9999.pdf",
+                    "supplier": "OKT/KTS",
+                    "material_family": "PI\u8865\u5f3a / Stiffener",
+                    "document_type": "TDS",
+                    "status": "indexed",
+                },
+            ]
+            profiles = [
+                {
+                    "supplier": "OKT/KTS",
+                    "material_family": "PI\u8865\u5f3a / Stiffener",
+                    "material_name": "OKT-PI7025",
+                    "series": "OKT-PI",
+                    "application_summary": "\u8fde\u63a5\u5668\u4f4d\u7f6e\u8865\u5f3a\u8131\u843d",
+                    "source_paths": [source_docs[0]["file_path"]],
+                    "review_status": "unreviewed",
+                },
+                {
+                    "supplier": "OKT/KTS",
+                    "material_family": "PI\u8865\u5f3a / Stiffener",
+                    "material_name": "UNRELATED-PI9999",
+                    "series": "UNRELATED",
+                    "application_summary": "\u666e\u901a\u8865\u5f3a\u8d44\u6599",
+                    "source_paths": [source_docs[1]["file_path"]],
+                    "review_status": "unreviewed",
+                },
+            ]
+            store.save_source_documents(source_docs)
+            store.save_material_profiles(profiles)
+
+            payload = build_advice_payload(
+                "\u5ba2\u6237\u8bf4\u8fde\u63a5\u5668\u4f4d\u7f6e\u8865\u5f3a\u8131\u843d",
+                store=store,
+            )
+
+            evidence_names = {
+                profile["material_name"] for profile in payload["advice"]["evidence_profiles"]
+            }
+            self.assertIn("OKT-PI7025", evidence_names)
+            self.assertNotIn("UNRELATED-PI9999", evidence_names)
 
     def test_advice_route_returns_recommendation(self):
         with tempfile.TemporaryDirectory() as tmp:
