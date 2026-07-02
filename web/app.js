@@ -290,12 +290,16 @@ function reviewLabel(profile) {
   return status === "reviewed" || status === "approved" || status === "已审核" ? "已审核" : "需确认";
 }
 
-function parameterStatusLabel(status) {
+function parameterStatusLabel(status, confidence = "") {
+  if (status === "reviewed" || status === "approved" || status === "已审核") return "已审核";
+  if (confidence === "low") return "需确认";
   const labels = {
     reviewed: "已审核",
     approved: "已审核",
     known: "已知",
     needs_review: "需确认",
+    needs_correction: "需确认",
+    unreviewed: "需确认",
     pending: "需确认",
     missing: "待补充",
   };
@@ -379,15 +383,17 @@ function renderMaterialProfileDetail(profile) {
           </thead>
           <tbody>
             ${parameters.length ? parameters.map((item) => {
-              const name = item.name || item.parameter || item.parameter_name || item.key || "-";
+              const name = item.label_zh || item.parameter_key || item.name || item.parameter || item.parameter_name || item.key || "-";
               const unit = item.unit ? ` ${item.unit}` : "";
               const value = item.value ?? item.parameter_value ?? item.raw_value ?? "-";
-              const source = item.source || item.source_document || item.file_name || item.document_name || "-";
+              const status = item.review_status || item.status || "";
+              const statusLabel = parameterStatusLabel(status, item.confidence);
+              const source = item.source_file || item.source_path || item.source || item.source_document || item.file_name || item.document_name || "-";
               return `
                 <tr>
                   <td>${escapeHtml(name)}</td>
                   <td>${escapeHtml(`${value}${unit}`)}</td>
-                  <td><span class="state-chip ${item.status === "missing" ? "doc-missing" : "doc-ready"}">${escapeHtml(parameterStatusLabel(item.status))}</span></td>
+                  <td><span class="state-chip ${statusLabel === "待补充" ? "doc-missing" : statusLabel === "已审核" ? "doc-ready" : "doc-needs_extraction"}">${escapeHtml(statusLabel)}</span></td>
                   <td>${escapeHtml(source)}</td>
                 </tr>`;
             }).join("") : `<tr><td colspan="4">暂无参数明细，等待资料抽取。</td></tr>`}
@@ -398,7 +404,11 @@ function renderMaterialProfileDetail(profile) {
         <div class="parameter-sources">
           <strong>来源文件</strong>
           <ul>${sources.slice(0, 6).map((source) =>
-            `<li>${escapeHtml(source.file_name || source.document_name || source.name || source)}</li>`
+            `<li>${escapeHtml([
+              source.file_name || source.document_name || source.name || source,
+              source.document_type,
+              source.status,
+            ].filter(Boolean).join(" / "))}</li>`
           ).join("")}</ul>
         </div>` : ""}
     </article>`;
