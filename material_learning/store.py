@@ -536,7 +536,6 @@ class MaterialStore:
                 if not row:
                     continue
                 profile_id = int(row["profile_id"])
-                conn.execute("DELETE FROM profile_source_documents WHERE profile_id = ?", (profile_id,))
                 for source_path in profile.get("source_paths", []):
                     document_id = self._source_document_id(conn, source_path)
                     if document_id is None:

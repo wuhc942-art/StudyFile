@@ -15,6 +15,16 @@ SOURCE_DOC = {
 }
 
 
+SECOND_SOURCE_DOC = {
+    "file_path": r"D:\AriFile\有沢资料\A23F 补充参数表.pdf",
+    "file_name": "A23F 补充参数表.pdf",
+    "supplier": "有沢 / Arisawa",
+    "material_family": "纯胶 / Bonding Sheet",
+    "document_type": "TDS",
+    "status": "indexed",
+}
+
+
 def a23f_profile() -> dict:
     return {
         "supplier": "有沢 / Arisawa",
@@ -77,6 +87,32 @@ class KnowledgeStoreTest(unittest.TestCase):
             self.assertEqual(len(profile["parameters"]), 1)
             self.assertEqual(profile["parameters"][0]["source_file"], SOURCE_DOC["file_name"])
             self.assertEqual(profile["parameters"][0]["value"], "待补充")
+
+    def test_profile_updates_preserve_existing_source_documents(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = MaterialStore(Path(tmp) / "app.sqlite")
+            store.ensure_schema()
+            store.save_source_documents([SOURCE_DOC, SECOND_SOURCE_DOC])
+            store.save_material_profiles([a23f_profile()])
+            profile_id = store.material_profiles(query="A23F")[0]["profile_id"]
+
+            metadata_update = a23f_profile()
+            metadata_update["application_summary"] = "更新后的应用摘要"
+            metadata_update["review_status"] = "reviewing"
+            metadata_update.pop("source_paths")
+            store.save_material_profiles([metadata_update])
+
+            profile = store.material_profile(profile_id)
+            source_files = {document["file_name"] for document in profile["source_documents"]}
+            self.assertEqual(source_files, {SOURCE_DOC["file_name"]})
+
+            add_second_source = a23f_profile()
+            add_second_source["source_paths"] = [SECOND_SOURCE_DOC["file_path"]]
+            store.save_material_profiles([add_second_source])
+
+            profile = store.material_profile(profile_id)
+            source_files = {document["file_name"] for document in profile["source_documents"]}
+            self.assertEqual(source_files, {SOURCE_DOC["file_name"], SECOND_SOURCE_DOC["file_name"]})
 
 
 if __name__ == "__main__":
