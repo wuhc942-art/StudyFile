@@ -60,12 +60,12 @@ function renderAdvisor(advice) {
         <b>资料证据</b>
         <div class="advisor-evidence-list">
           ${evidenceProfiles.map((profile) => {
-            const known = profile.known_parameters_count ?? profile.known_count ?? (profile.known_parameters || []).length ?? "-";
+            const counts = profileParameterCounts(profile);
             return `
               <button type="button" data-profile-id="${escapeHtml(profile.id || profile.profile_id || "")}">
                 <strong>${escapeHtml(profile.material_name || "-")}</strong>
                 <span>${escapeHtml([profile.supplier, profile.material_family].filter(Boolean).join(" / ") || "-")}</span>
-                <i>${escapeHtml(known)} 个已知参数</i>
+                <i>${escapeHtml(counts.known)} 个已知参数</i>
               </button>`;
           }).join("")}
         </div>
@@ -273,15 +273,28 @@ function profileId(profile) {
   return profile.id || profile.profile_id || profile.material_profile_id || profile.material_name || "";
 }
 
+function safeCount(value, fallback = 0) {
+  if (value === undefined || value === null || value === "") return fallback;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
 function profileParameterCounts(profile) {
   const source = profile.parameters || profile.known_parameters || profile.parameter_values || [];
   const parameters = Array.isArray(source)
     ? source
     : Object.entries(source).map(([name, value]) => ({ name, value }));
-  const known = profile.known_parameters_count ?? profile.known_count ?? parameters.filter((item) =>
+  const knownFallback = parameters.filter((item) =>
     item.value !== undefined && item.value !== null && item.value !== ""
   ).length;
-  const total = profile.total_parameters_count ?? profile.total_count ?? profile.parameter_count ?? parameters.length;
+  const known = safeCount(
+    profile.parameter_summary?.known ?? profile.known_parameters_count ?? profile.known_count,
+    knownFallback
+  );
+  const total = safeCount(
+    profile.parameter_summary?.total ?? profile.total_parameters_count ?? profile.total_count ?? profile.parameter_count,
+    parameters.length
+  );
   return { known, total };
 }
 
