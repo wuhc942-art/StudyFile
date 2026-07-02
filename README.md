@@ -29,6 +29,17 @@ python -m material_learning.app_server --import-documents "D:\AriFile\extracted"
 
 If you pass `D:\AriFile\AriFile.rar` directly, the app records the archive as a file that needs extraction. Extracting the archive first gives better document matching.
 
+## Import Material Knowledge
+
+```powershell
+python -m material_learning.app_server `
+  --import-knowledge-documents "D:\AriFile\有沢资料" `
+  --import-knowledge-documents "D:\AriFile\奥科泰，科泰顺" `
+  --host 127.0.0.1 --port 8787
+```
+
+V1 creates sourced material cards from the imported knowledge documents. Missing parameters are shown as `待补充`.
+
 ## Learning Loop
 
 The app keeps local learning status per internal product code. Use the product detail learning controls to mark a product as 待学习, 学习中, 复习中, or 已掌握. The product library table combines imported product data, latest movement, document state, and learning state so new sales staff can scan what to study next.
