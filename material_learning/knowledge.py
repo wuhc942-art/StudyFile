@@ -41,6 +41,75 @@ PARAMETER_LABELS = {
     "press_condition": "压合条件",
 }
 
+FAMILY_PARAMETER_KEYS = {
+    "PI补强 / Stiffener": [
+        "pi_thickness",
+        "adhesive_thickness",
+        "hardness",
+        "elastic_modulus",
+        "tensile_strength",
+        "elongation",
+        "density",
+        "storage_condition",
+        "shelf_life",
+    ],
+    "纯胶 / Bonding Sheet": [
+        "overflow",
+        "peel_strength",
+        "tg",
+        "cte",
+        "low_dk",
+        "ion_migration",
+        "press_condition",
+    ],
+    "覆盖膜 / Coverlay": [
+        "overflow",
+        "peel_strength",
+        "tg",
+        "cte",
+        "press_condition",
+    ],
+    "FCCL / 基材": [
+        "peel_strength",
+        "tg",
+        "cte",
+        "low_dk",
+    ],
+}
+
+_NUMBER_PATTERN = r"(?P<value>\d+(?:\.\d+)?)"
+
+PARAMETER_PATTERNS = {
+    "elastic_modulus": re.compile(
+        rf"(?:elastic\s+modulus|弹性模量)\s*[:：]?\s*{_NUMBER_PATTERN}\s*(?P<unit>GPa|MPa|Pa)",
+        re.IGNORECASE,
+    ),
+    "tensile_strength": re.compile(
+        rf"(?:tensile\s+strength|拉伸强度)\s*[:：]?\s*{_NUMBER_PATTERN}\s*(?P<unit>MPa|GPa|Pa)",
+        re.IGNORECASE,
+    ),
+    "elongation": re.compile(
+        rf"(?:elongation|断裂伸长率)\s*[:：]?\s*{_NUMBER_PATTERN}\s*(?P<unit>%)",
+        re.IGNORECASE,
+    ),
+    "tg": re.compile(
+        rf"(?:Tg|玻璃化温度)\s*[:：]?\s*{_NUMBER_PATTERN}\s*(?P<unit>°?C|℃)",
+        re.IGNORECASE,
+    ),
+    "cte": re.compile(
+        rf"(?:CTE|热膨胀系数)\s*[:：]?\s*{_NUMBER_PATTERN}\s*(?P<unit>ppm\s*/\s*°?C|ppm\s*/\s*℃)",
+        re.IGNORECASE,
+    ),
+    "peel_strength": re.compile(
+        rf"(?:peel\s+strength|剥离强度)\s*[:：]?\s*{_NUMBER_PATTERN}\s*(?P<unit>N\s*/\s*mm)",
+        re.IGNORECASE,
+    ),
+    "overflow": re.compile(
+        rf"(?:resin\s+flow|overflow|溢胶量)\s*[:：]?\s*{_NUMBER_PATTERN}\s*(?P<unit>mm)",
+        re.IGNORECASE,
+    ),
+}
+
 SUPPLIER_RULES = [
     ("有沢 / Arisawa", ("有沢", "arisawa")),
     ("OKT/KTS", ("奥科泰", "科泰顺", "okt", "kts")),
@@ -155,6 +224,109 @@ def import_knowledge_documents(root: Path | str) -> dict:
         else:
             profiles_by_key[key] = profile
     return {"documents": documents, "profiles": list(profiles_by_key.values()), "parameters": []}
+
+
+def extract_parameters_from_text(
+    profile_id: int,
+    source_path: str,
+    material_family: str,
+    text: str,
+    source_locator: str,
+) -> list[dict]:
+    allowed_keys = set(FAMILY_PARAMETER_KEYS.get(material_family, []))
+    if not allowed_keys:
+        return []
+
+    rows = []
+    for key, pattern in PARAMETER_PATTERNS.items():
+        if key not in allowed_keys:
+            continue
+        match = pattern.search(text)
+        if not match:
+            continue
+        rows.append(
+            _parameter_row(
+                profile_id=profile_id,
+                source_path=source_path,
+                source_locator=source_locator,
+                key=key,
+                value=match.group("value"),
+                unit=_normalize_parameter_unit(key, match.group("unit")),
+                confidence="medium",
+            )
+        )
+    return rows
+
+
+def missing_parameter_rows(
+    profile_id: int,
+    source_path: str,
+    material_family: str,
+    existing_keys: set[str],
+) -> list[dict]:
+    return [
+        _parameter_row(
+            profile_id=profile_id,
+            source_path=source_path,
+            source_locator="missing",
+            key=key,
+            value="待补充",
+            unit="",
+            confidence="low",
+        )
+        for key in FAMILY_PARAMETER_KEYS.get(material_family, [])
+        if key not in existing_keys
+    ]
+
+
+def seed_missing_parameters_for_profile(profile: dict, source_path: str) -> list[dict]:
+    existing_keys = {row["parameter_key"] for row in profile.get("parameters", []) if row.get("parameter_key")}
+    return missing_parameter_rows(
+        profile_id=profile.get("profile_id"),
+        source_path=source_path,
+        material_family=profile.get("material_family", ""),
+        existing_keys=existing_keys,
+    )
+
+
+def _parameter_row(
+    profile_id: int,
+    source_path: str,
+    source_locator: str,
+    key: str,
+    value: str,
+    unit: str,
+    confidence: str,
+) -> dict:
+    return {
+        "profile_id": profile_id,
+        "parameter_key": key,
+        "label_zh": PARAMETER_LABELS.get(key, key),
+        "value": value,
+        "unit": unit,
+        "condition": "",
+        "source_path": source_path,
+        "source_locator": source_locator,
+        "confidence": confidence,
+        "review_status": "unreviewed",
+    }
+
+
+def _normalize_parameter_unit(key: str, unit: str) -> str:
+    if key == "tg":
+        return "C"
+    if key == "cte":
+        return "ppm/C"
+    compact = re.sub(r"\s+", "", unit)
+    unit_map = {
+        "gpa": "GPa",
+        "mpa": "MPa",
+        "pa": "Pa",
+        "n/mm": "N/mm",
+        "mm": "mm",
+        "%": "%",
+    }
+    return unit_map.get(compact.lower(), compact)
 
 
 def _normalize_search_text(value: str) -> str:
