@@ -34,6 +34,14 @@ class KnowledgeClassifierTest(unittest.TestCase):
         self.assertIn("A23F", profile["material_name"])
         self.assertEqual(profile["review_status"], "unreviewed")
 
+    def test_marks_unknown_material_family_as_pending_judgment(self):
+        document = classify_knowledge_file(Path(r"D:\AriFile\未知资料\random-file.pdf"))
+
+        self.assertEqual(document["supplier"], "未识别")
+        self.assertEqual(document["material_family"], "待判断")
+        self.assertEqual(document["document_type"], "OTHER")
+        self.assertEqual(document["status"], "indexed")
+
 
 if __name__ == "__main__":
     unittest.main()

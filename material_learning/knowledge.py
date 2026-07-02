@@ -88,7 +88,7 @@ def classify_knowledge_file(path: Path | str) -> dict[str, str]:
         "file_path": str(file_path),
         "file_name": file_path.name,
         "supplier": _first_match(searchable, SUPPLIER_RULES, "未识别"),
-        "material_family": _first_match(searchable, MATERIAL_FAMILY_RULES, "未识别"),
+        "material_family": _first_match(searchable, MATERIAL_FAMILY_RULES, "待判断"),
         "document_type": document_type,
         "status": "needs_extraction" if document_type == "ARCHIVE" else "indexed",
     }
