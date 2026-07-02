@@ -57,6 +57,13 @@ class KnowledgeClassifierTest(unittest.TestCase):
         self.assertEqual(material_name_from_file("SGS RoHS CTI600报告.pdf"), "SGS RoHS CTI600报告")
         self.assertEqual(material_name_from_file("IATF16949证书.pdf"), "IATF16949证书")
 
+    def test_does_not_extract_standards_codes_as_material_names(self):
+        self.assertEqual(
+            material_name_from_file("PI补强 阻燃报告-垂直燃烧-GBT2048-2021.pdf"),
+            "PI补强 阻燃报告-垂直燃烧-GBT2048-2021",
+        )
+        self.assertEqual(material_name_from_file("IEC62321测试报告.pdf"), "IEC62321测试报告")
+
 
 if __name__ == "__main__":
     unittest.main()

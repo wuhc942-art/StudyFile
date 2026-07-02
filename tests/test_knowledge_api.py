@@ -39,6 +39,19 @@ class KnowledgeApiTest(unittest.TestCase):
             self.assertEqual(len(imported["documents"]), 1)
             self.assertEqual(imported["profiles"], [])
 
+    def test_import_knowledge_documents_skips_standards_codes_without_model(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            knowledge_dir = root / "stiffener"
+            knowledge_dir.mkdir()
+            (knowledge_dir / "PI补强 阻燃报告-垂直燃烧-GBT2048-2021.pdf").write_bytes(b"pdf")
+            (knowledge_dir / "IEC62321测试报告.pdf").write_bytes(b"pdf")
+
+            imported = import_knowledge_documents(root)
+
+            self.assertEqual(len(imported["documents"]), 2)
+            self.assertEqual(imported["profiles"], [])
+
     def test_import_knowledge_documents_keeps_intro_with_model(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

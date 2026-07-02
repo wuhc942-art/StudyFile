@@ -142,6 +142,8 @@ MODEL_PATTERNS = [
     ),
 ]
 
+STANDARD_CODE_PATTERN = re.compile(r"^(?:GBT|GB\d|GBT\d|IEC\d|ISO\d|ASTM[A-Z]?\d|UL\d)", re.IGNORECASE)
+
 
 def classify_knowledge_file(path: Path | str) -> dict[str, str]:
     file_path = Path(path)
@@ -171,7 +173,7 @@ def material_name_from_file(file_name: str) -> str:
     stem = Path(file_name).stem.strip()
     for pattern in MODEL_PATTERNS:
         match = pattern.search(stem)
-        if match:
+        if match and not _is_standard_code(match.group(0)):
             return _normalize_model_name(match.group(0))
     return stem
 
@@ -180,7 +182,7 @@ def explicit_material_name_from_file(file_name: str) -> str:
     stem = Path(file_name).stem.strip()
     for pattern in MODEL_PATTERNS:
         match = pattern.search(stem)
-        if match:
+        if match and not _is_standard_code(match.group(0)):
             return _normalize_model_name(match.group(0))
     return ""
 
@@ -346,6 +348,11 @@ def _first_match(value: str, rules: list[tuple[str, tuple[str, ...]]], default: 
 
 def _normalize_model_name(value: str) -> str:
     return re.sub(r"[-_\s]+", "-", value).upper()
+
+
+def _is_standard_code(value: str) -> bool:
+    compact = re.sub(r"[^A-Z0-9]", "", value.upper())
+    return bool(STANDARD_CODE_PATTERN.match(compact))
 
 
 def _series_from_material_name(material_name: str) -> str:
