@@ -120,6 +120,30 @@ def build_seed_profile(document: dict[str, str]) -> dict[str, object]:
     }
 
 
+def import_knowledge_documents(root: Path | str) -> dict:
+    base = Path(root)
+    files = [base] if base.is_file() else sorted(path for path in base.rglob("*") if path.is_file())
+    documents = []
+    profiles_by_key = {}
+    for path in files:
+        if path.name.lower() == "thumbs.db":
+            continue
+        if path.suffix.lower() not in SUPPORTED_KNOWLEDGE_EXTENSIONS:
+            continue
+        document = classify_knowledge_file(path)
+        documents.append(document)
+        if document["material_family"] == "待判断":
+            continue
+        profile = build_seed_profile(document)
+        key = (profile["supplier"], profile["material_family"], profile["material_name"])
+        existing = profiles_by_key.get(key)
+        if existing:
+            existing["source_paths"].extend(profile["source_paths"])
+        else:
+            profiles_by_key[key] = profile
+    return {"documents": documents, "profiles": list(profiles_by_key.values()), "parameters": []}
+
+
 def _normalize_search_text(value: str) -> str:
     return value.replace("\\", "/").lower()
 

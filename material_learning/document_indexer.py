@@ -4,9 +4,24 @@ from pathlib import Path
 import re
 
 
-SUPPORTED_EXTENSIONS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".zip", ".rar"}
+SUPPORTED_EXTENSIONS = {
+    ".pdf",
+    ".doc",
+    ".docx",
+    ".xls",
+    ".xlsx",
+    ".ppt",
+    ".pptx",
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".tif",
+    ".tiff",
+    ".zip",
+    ".rar",
+}
 DOCUMENT_TYPES = [
-    ("MSDS", ["msds", "安全资料"]),
+    ("MSDS", ["msds", "安全资料", "安全数据", "sds"]),
     ("SGS", ["sgs"]),
     ("TSCA", ["tsca"]),
     ("PFOS", ["pfos"]),

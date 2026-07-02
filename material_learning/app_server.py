@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlparse
 from .advisor import advice_presets, advise_material
 from .document_indexer import scan_documents
 from .inventory_importer import import_inventory, import_product_code_workbook
+from .knowledge import import_knowledge_documents
 from .learning_content import card_for_category, load_learning_cards
 from .store import MaterialStore
 
@@ -81,6 +82,16 @@ def build_products_payload(store: MaterialStore, params: dict) -> dict:
     return {"products": products}
 
 
+def build_material_profiles_payload(store: MaterialStore, params: dict) -> dict:
+    profiles = store.material_profiles(
+        query=_first(params, "q"),
+        family=_first(params, "family"),
+        supplier=_first(params, "supplier"),
+        limit=int(_first(params, "limit", "80") or "80"),
+    )
+    return {"profiles": profiles}
+
+
 def build_product_payload(store: MaterialStore, cards: list[dict], code: str) -> dict:
     payload = build_search_payload(store, cards, code)
     exact = next((item for item in payload["results"] if item["internal_code"] == code), None)
@@ -118,6 +129,12 @@ class MaterialLearningHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/products":
             try:
                 payload = build_products_payload(self.store, parse_qs(parsed.query))
+            except ValueError as error:
+                return self._json({"ok": False, "error": str(error)}, status=400)
+            return self._json(payload)
+        if parsed.path == "/api/material-profiles":
+            try:
+                payload = build_material_profiles_payload(self.store, parse_qs(parsed.query))
             except ValueError as error:
                 return self._json({"ok": False, "error": str(error)}, status=400)
             return self._json(payload)
@@ -176,6 +193,7 @@ def main() -> int:
     parser.add_argument("--import-inventory", type=Path, default=None)
     parser.add_argument("--import-product-codes", type=Path, default=None)
     parser.add_argument("--import-documents", type=Path, default=None)
+    parser.add_argument("--import-knowledge-documents", action="append", type=Path, default=[])
     args = parser.parse_args()
 
     store = MaterialStore(DB_PATH)
@@ -193,6 +211,17 @@ def main() -> int:
         documents = scan_documents(args.import_documents)
         store.save_documents(documents)
         print(f"Imported {len(documents)} documents from {args.import_documents}")
+    for knowledge_path in args.import_knowledge_documents:
+        imported = import_knowledge_documents(knowledge_path)
+        store.save_source_documents(imported["documents"])
+        store.save_material_profiles(imported["profiles"])
+        if imported["parameters"]:
+            store.save_material_parameters(imported["parameters"])
+        print(
+            f"Imported {len(imported['documents'])} knowledge documents, "
+            f"{len(imported['profiles'])} profiles, {len(imported['parameters'])} parameters "
+            f"from {knowledge_path}"
+        )
 
     cards = _load_cards()
 
