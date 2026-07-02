@@ -28,7 +28,7 @@ PARAMETER_LABELS = {
     "hardness": "硬度",
     "elastic_modulus": "弹性模量",
     "tensile_strength": "拉伸强度",
-    "elongation": "延伸率",
+    "elongation": "断裂伸长率",
     "density": "密度",
     "storage_condition": "储存条件",
     "shelf_life": "保质期",
@@ -65,8 +65,9 @@ DOCUMENT_TYPE_RULES = [
 
 MODEL_PATTERNS = [
     re.compile(r"OKT[-_\s]?PI\d{4}", re.IGNORECASE),
-    re.compile(r"\bA\d{2}[A-Z]\b", re.IGNORECASE),
-    re.compile(r"\bAE\d{2}\b", re.IGNORECASE),
+    re.compile(r"(?<![A-Z0-9])AE\d{2}[A-Z]?(?![A-Z0-9])", re.IGNORECASE),
+    re.compile(r"(?<![A-Z0-9])A\d{2}[A-Z](?![A-Z0-9])", re.IGNORECASE),
+    re.compile(r"(?<![A-Z0-9])[A-Z]{2,}\d{2,}[A-Z]?(?![A-Z0-9])", re.IGNORECASE),
 ]
 
 

@@ -1,7 +1,12 @@
 import unittest
 from pathlib import Path
 
-from material_learning.knowledge import build_seed_profile, classify_knowledge_file
+from material_learning.knowledge import (
+    PARAMETER_LABELS,
+    build_seed_profile,
+    classify_knowledge_file,
+    material_name_from_file,
+)
 
 
 class KnowledgeClassifierTest(unittest.TestCase):
@@ -41,6 +46,14 @@ class KnowledgeClassifierTest(unittest.TestCase):
         self.assertEqual(document["material_family"], "待判断")
         self.assertEqual(document["document_type"], "OTHER")
         self.assertEqual(document["status"], "indexed")
+
+    def test_uses_reviewed_parameter_labels(self):
+        self.assertEqual(PARAMETER_LABELS["elongation"], "断裂伸长率")
+
+    def test_extracts_common_material_model_names(self):
+        self.assertEqual(material_name_from_file("A26R的介绍_191010 .pdf"), "A26R")
+        self.assertTrue(material_name_from_file("AE15P溢胶变化图.pdf").startswith(("AE15", "AE15P")))
+        self.assertEqual(material_name_from_file("ABC123规格书.pdf"), "ABC123")
 
 
 if __name__ == "__main__":
