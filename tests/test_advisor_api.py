@@ -68,6 +68,41 @@ class AdvisorApiTest(unittest.TestCase):
                 payload["advice"]["evidence_profiles"][0]["material_name"], "OKT-PI7025"
             )
 
+    def test_advice_payload_returns_family_fallback_when_imported_profile_has_no_keyword_match(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = MaterialStore(Path(tmp) / "app.sqlite")
+            store.ensure_schema()
+            source_doc = {
+                "file_path": str(Path(tmp) / "\u89c4\u683c\u627f\u8ba4\u4e66.pdf"),
+                "file_name": "\u89c4\u683c\u627f\u8ba4\u4e66.pdf",
+                "supplier": "OKT/KTS",
+                "material_family": "PI\u8865\u5f3a / Stiffener",
+                "document_type": "TDS",
+                "status": "indexed",
+            }
+            profile = {
+                "supplier": "OKT/KTS",
+                "material_family": "PI\u8865\u5f3a / Stiffener",
+                "material_name": "OKT-PI7025",
+                "series": "OKT-PI",
+                "application_summary": "",
+                "source_paths": [source_doc["file_path"]],
+                "review_status": "unreviewed",
+            }
+            store.save_source_documents([source_doc])
+            store.save_material_profiles([profile])
+
+            payload = build_advice_payload(
+                "\u5ba2\u6237\u8bf4\u8fde\u63a5\u5668\u4f4d\u7f6e\u8865\u5f3a\u8131\u843d",
+                store=store,
+            )
+
+            evidence = payload["advice"]["evidence_profiles"]
+            self.assertTrue(evidence)
+            self.assertEqual(evidence[0]["material_name"], "OKT-PI7025")
+            self.assertEqual(evidence[0]["evidence_match"], "family_fallback")
+            self.assertIn("\u540c\u65cf\u8d44\u6599", evidence[0]["evidence_note"])
+
     def test_advice_payload_excludes_unrelated_same_family_profiles(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = MaterialStore(Path(tmp) / "app.sqlite")

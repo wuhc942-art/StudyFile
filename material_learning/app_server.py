@@ -43,7 +43,7 @@ def _evidence_profiles_for_advice(store: MaterialStore, advice: dict) -> list[di
     ]
     advice_terms = _evidence_terms(advice_values)
     if not advice_terms:
-        return []
+        return _family_fallback_profiles(store, advice)
 
     evidence = []
     candidates = _candidate_profiles_for_advice(store, advice, advice_values, advice_terms)
@@ -65,7 +65,19 @@ def _evidence_profiles_for_advice(store: MaterialStore, advice: dict) -> list[di
             evidence.append(profile)
         if len(evidence) >= 5:
             break
-    return evidence
+    if evidence:
+        return evidence
+    return _family_fallback_profiles(store, advice)
+
+
+def _family_fallback_profiles(store: MaterialStore, advice: dict) -> list[dict]:
+    fallback = []
+    for profile in store.material_profiles(family=advice["primary_family"], limit=3):
+        item = dict(profile)
+        item["evidence_match"] = "family_fallback"
+        item["evidence_note"] = "\u540c\u65cf\u8d44\u6599\uff0c\u9700\u7ed3\u5408\u5ba2\u6237\u53c2\u6570\u786e\u8ba4"
+        fallback.append(item)
+    return fallback
 
 
 def _candidate_profiles_for_advice(

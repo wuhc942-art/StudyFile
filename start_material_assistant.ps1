@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $desktop = [Environment]::GetFolderPath("Desktop")
@@ -10,8 +10,8 @@ $inventory = python -c "from pathlib import Path; from material_learning.xlsx_re
 $productCodes = python -c "from pathlib import Path; from material_learning.xlsx_reader import read_sheet_rows, sheet_paths; desktop=Path(r'$desktop'); target='\u5185\u90e8\u7f16\u7801'; matches=[]; [matches.append(str(p)) for p in desktop.glob('*.xlsx') if not p.name.startswith('~$') and any(target in ''.join(map(str, row)) for sheet in sheet_paths(p) for row in read_sheet_rows(p, sheet)[:40])]; print(matches[0] if matches else '')"
 $documents = "D:\AriFile\AriFile.rar"
 $knowledgeDocumentFolders = @(
-  "D:\AriFile\有沢资料",
-  "D:\AriFile\奥科泰，科泰顺"
+  'D:\AriFile\有沢资料',
+  'D:\AriFile\奥科泰，科泰顺'
 )
 
 $args = @("-m", "material_learning.app_server", "--host", "127.0.0.1", "--port", "$port")
