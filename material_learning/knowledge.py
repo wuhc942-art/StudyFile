@@ -93,7 +93,7 @@ PARAMETER_PATTERNS = {
         re.IGNORECASE,
     ),
     "tg": re.compile(
-        rf"(?:Tg|玻璃化温度)\s*[:：]?\s*{_NUMBER_PATTERN}\s*(?P<unit>°?C|℃)",
+        rf"(?:Tg|玻璃化温度|玻璃化转变温度)\s*[:：]?\s*{_NUMBER_PATTERN}\s*(?P<unit>°?C|℃)",
         re.IGNORECASE,
     ),
     "cte": re.compile(
@@ -105,7 +105,7 @@ PARAMETER_PATTERNS = {
         re.IGNORECASE,
     ),
     "overflow": re.compile(
-        rf"(?:resin\s+flow|overflow|溢胶量)\s*[:：]?\s*{_NUMBER_PATTERN}\s*(?P<unit>mm)",
+        rf"(?:resin\s+flow|overflow|溢胶量|溢胶)\s*[:：]?\s*{_NUMBER_PATTERN}\s*(?P<unit>mm)",
         re.IGNORECASE,
     ),
 }
