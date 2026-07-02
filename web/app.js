@@ -9,6 +9,7 @@ const els = {
   progressDetail: document.querySelector("#progressDetail"),
   todayQueue: document.querySelector("#todayQueue"),
   productLibrary: document.querySelector("#productLibrary"),
+  parameterLibrary: document.querySelector("#parameterLibrary"),
   advisorInput: document.querySelector("#advisorInput"),
   advisorButton: document.querySelector("#advisorButton"),
   advisorChips: document.querySelector("#advisorChips"),
@@ -52,6 +53,30 @@ function renderAdvisor(advice) {
   const secondary = (advice.secondary_families || []).length
     ? `<p class="advisor-secondary">备选：${escapeHtml(advice.secondary_families.join(" / "))}</p>`
     : "";
+  const evidenceProfiles = advice.evidence_profiles || [];
+  const missingParameters = advice.missing_parameters || [];
+  const evidenceSection = evidenceProfiles.length
+    ? `<section class="advisor-evidence">
+        <b>资料证据</b>
+        <div class="advisor-evidence-list">
+          ${evidenceProfiles.map((profile) => {
+            const known = profile.known_parameters_count ?? profile.known_count ?? (profile.known_parameters || []).length ?? "-";
+            return `
+              <button type="button" data-profile-id="${escapeHtml(profile.id || profile.profile_id || "")}">
+                <strong>${escapeHtml(profile.material_name || "-")}</strong>
+                <span>${escapeHtml([profile.supplier, profile.material_family].filter(Boolean).join(" / ") || "-")}</span>
+                <i>${escapeHtml(known)} 个已知参数</i>
+              </button>`;
+          }).join("")}
+        </div>
+      </section>`
+    : "";
+  const missingSection = missingParameters.length
+    ? `<section class="advisor-missing">
+        <b>待确认参数</b>
+        <div>${missingParameters.map((item) => `<span class="state-chip doc-needs_extraction">${escapeHtml(item)}</span>`).join("")}</div>
+      </section>`
+    : "";
   els.advisorResult.innerHTML = `
     <article class="advisor-card">
       <div class="panel-head">
@@ -68,6 +93,8 @@ function renderAdvisor(advice) {
         <section><b>风险确认</b><ul>${(advice.risk_checks || []).map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul></section>
         <section><b>产品库搜索</b><div class="advisor-term-list">${terms}</div></section>
       </div>
+      ${evidenceSection}
+      ${missingSection}
     </article>`;
 }
 
@@ -239,6 +266,141 @@ function renderProductLibrary(products) {
             </button>`;
         }).join("")}
       </div>
+    </article>`;
+}
+
+function profileId(profile) {
+  return profile.id || profile.profile_id || profile.material_profile_id || profile.material_name || "";
+}
+
+function profileParameterCounts(profile) {
+  const source = profile.parameters || profile.known_parameters || profile.parameter_values || [];
+  const parameters = Array.isArray(source)
+    ? source
+    : Object.entries(source).map(([name, value]) => ({ name, value }));
+  const known = profile.known_parameters_count ?? profile.known_count ?? parameters.filter((item) =>
+    item.value !== undefined && item.value !== null && item.value !== ""
+  ).length;
+  const total = profile.total_parameters_count ?? profile.total_count ?? profile.parameter_count ?? parameters.length;
+  return { known, total };
+}
+
+function reviewLabel(profile) {
+  const status = profile.review_status || profile.status || "";
+  return status === "reviewed" || status === "approved" || status === "已审核" ? "已审核" : "需确认";
+}
+
+function parameterStatusLabel(status) {
+  const labels = {
+    reviewed: "已审核",
+    approved: "已审核",
+    known: "已知",
+    needs_review: "需确认",
+    pending: "需确认",
+    missing: "待补充",
+  };
+  return labels[status] || status || "需确认";
+}
+
+function normalizeParameters(profile) {
+  const source = profile.parameters || profile.known_parameters || profile.parameter_values || [];
+  if (Array.isArray(source)) return source;
+  return Object.entries(source).map(([name, value]) => ({ name, value }));
+}
+
+async function loadMaterialProfiles(query = "") {
+  const response = await fetch(`/api/material-profiles?q=${encodeURIComponent(query)}&limit=40`);
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(payload.error || "材料参数库读取失败");
+  }
+  renderMaterialProfiles(payload.profiles || payload.material_profiles || []);
+}
+
+async function loadMaterialProfileDetail(id) {
+  if (!id) return;
+  const response = await fetch(`/api/material-profile?id=${encodeURIComponent(id)}`);
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(payload.error || "材料参数详情读取失败");
+  }
+  renderMaterialProfileDetail(payload.profile || payload.material_profile || payload);
+}
+
+function renderMaterialProfiles(profiles) {
+  if (!profiles.length) {
+    els.parameterLibrary.innerHTML = `
+      <article class="panel table-panel">
+        <div class="panel-head"><strong>材料参数库</strong><span class="meta">待导入</span></div>
+        <p>导入有沢资料和奥科泰/科泰顺资料后，这里会显示材料参数卡。</p>
+      </article>`;
+    return;
+  }
+  els.parameterLibrary.innerHTML = `
+    <article class="panel parameter-board">
+      <div class="panel-head">
+        <strong>材料参数库</strong>
+        <span class="meta">${profiles.length} 项</span>
+      </div>
+      <div class="parameter-grid">
+        ${profiles.map((profile) => {
+          const counts = profileParameterCounts(profile);
+          const reviewed = reviewLabel(profile) === "已审核";
+          return `
+            <button class="parameter-card" type="button" data-profile-id="${escapeHtml(profileId(profile))}">
+              <span class="meta">${escapeHtml([profile.supplier, profile.material_family].filter(Boolean).join(" / ") || "材料")}</span>
+              <strong>${escapeHtml(profile.material_name || profile.name || "-")}</strong>
+              <span>${escapeHtml(counts.known)} / ${escapeHtml(counts.total)} 参数</span>
+              <i class="state-chip ${reviewed ? "learn-mastered" : "doc-needs_extraction"}">${reviewed ? "已审核" : "需确认"}</i>
+            </button>`;
+        }).join("")}
+      </div>
+    </article>`;
+}
+
+function renderMaterialProfileDetail(profile) {
+  const parameters = normalizeParameters(profile);
+  const sources = profile.source_documents || profile.sources || [];
+  const counts = profileParameterCounts({ ...profile, parameters });
+  els.parameterLibrary.innerHTML = `
+    <article class="panel parameter-detail">
+      <div class="panel-head">
+        <div>
+          <span class="meta">${escapeHtml([profile.supplier, profile.material_family].filter(Boolean).join(" / ") || "MATERIAL")}</span>
+          <h2>${escapeHtml(profile.material_name || profile.name || "-")}</h2>
+          <p>${escapeHtml(counts.known)} / ${escapeHtml(counts.total)} 个参数 · ${escapeHtml(reviewLabel(profile))}</p>
+        </div>
+        <button class="doc-action" type="button" data-load-parameters>返回列表</button>
+      </div>
+      <div class="parameter-table-wrap">
+        <table class="parameter-table">
+          <thead>
+            <tr><th>参数</th><th>值</th><th>状态</th><th>来源</th></tr>
+          </thead>
+          <tbody>
+            ${parameters.length ? parameters.map((item) => {
+              const name = item.name || item.parameter || item.parameter_name || item.key || "-";
+              const unit = item.unit ? ` ${item.unit}` : "";
+              const value = item.value ?? item.parameter_value ?? item.raw_value ?? "-";
+              const source = item.source || item.source_document || item.file_name || item.document_name || "-";
+              return `
+                <tr>
+                  <td>${escapeHtml(name)}</td>
+                  <td>${escapeHtml(`${value}${unit}`)}</td>
+                  <td><span class="state-chip ${item.status === "missing" ? "doc-missing" : "doc-ready"}">${escapeHtml(parameterStatusLabel(item.status))}</span></td>
+                  <td>${escapeHtml(source)}</td>
+                </tr>`;
+            }).join("") : `<tr><td colspan="4">暂无参数明细，等待资料抽取。</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+      ${sources.length ? `
+        <div class="parameter-sources">
+          <strong>来源文件</strong>
+          <ul>${sources.slice(0, 6).map((source) =>
+            `<li>${escapeHtml(source.file_name || source.document_name || source.name || source)}</li>`
+          ).join("")}</ul>
+        </div>` : ""}
     </article>`;
 }
 
@@ -415,6 +577,7 @@ async function search() {
   if (!query) {
     renderEmpty("请输入内部编码、型号、规格或资料关键词。");
     await loadProductLibrary();
+    await loadMaterialProfiles().catch(() => {});
     return;
   }
   els.button.disabled = true;
@@ -445,6 +608,7 @@ async function search() {
     setStatus("error", "查询失败", error.message);
   } finally {
     await loadProductLibrary(query);
+    await loadMaterialProfiles(query).catch(() => {});
     els.button.disabled = false;
   }
 }
@@ -497,7 +661,17 @@ document.addEventListener("click", async (event) => {
   const adviceSearch = event.target.closest("[data-advice-search]");
   const learningButton = event.target.closest("[data-learning-status]");
   const productButton = event.target.closest("[data-product-code]");
+  const profileButton = event.target.closest("[data-profile-id]");
+  const loadParametersButton = event.target.closest("[data-load-parameters]");
   try {
+    if (profileButton) {
+      await loadMaterialProfileDetail(profileButton.dataset.profileId);
+      return;
+    }
+    if (loadParametersButton) {
+      await loadMaterialProfiles(els.input.value.trim());
+      return;
+    }
     if (adviceChip) {
       els.advisorInput.value = `${els.advisorInput.value} ${adviceChip.dataset.adviceChip}`.trim();
       await runAdvisor();
@@ -507,6 +681,7 @@ document.addEventListener("click", async (event) => {
       els.input.value = adviceSearch.dataset.adviceSearch;
       await search();
       await loadProductLibrary(adviceSearch.dataset.adviceSearch);
+      await loadMaterialProfiles(adviceSearch.dataset.adviceSearch).catch(() => {});
       return;
     }
     if (learningButton) {
@@ -526,4 +701,5 @@ document.addEventListener("click", async (event) => {
 
 loadLearningSummary();
 loadProductLibrary();
+loadMaterialProfiles().catch(() => {});
 loadAdvisorPresets();

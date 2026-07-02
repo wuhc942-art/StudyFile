@@ -407,14 +407,171 @@ select:focus-visible {
   line-height: 1.5;
 }
 
+.advisor-evidence,
+.advisor-missing {
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.advisor-evidence-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+  margin-top: 7px;
+}
+
+.advisor-evidence-list button {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  background: var(--surface-muted);
+  color: var(--ink);
+  text-align: left;
+}
+
+.advisor-evidence-list button:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.advisor-evidence-list strong,
+.advisor-evidence-list span,
+.advisor-evidence-list i {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.advisor-evidence-list span,
+.advisor-evidence-list i {
+  color: var(--muted);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.advisor-missing div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+
 .result-area {
   display: grid;
   grid-template-columns: 1.05fr 1fr 330px;
   gap: 12px;
 }
 
-.product-library {
+.product-library,
+.parameter-library {
   margin-top: 12px;
+}
+
+.parameter-board {
+  overflow: hidden;
+}
+
+.parameter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.parameter-card {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  min-height: 104px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  background: var(--surface-muted);
+  color: var(--ink);
+  text-align: left;
+}
+
+.parameter-card:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.parameter-card strong,
+.parameter-card span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.parameter-card > span:not(.meta) {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.parameter-card .state-chip {
+  justify-self: start;
+}
+
+.parameter-detail {
+  min-width: 0;
+}
+
+.parameter-detail h2 {
+  margin: 2px 0;
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.parameter-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.parameter-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.parameter-table th,
+.parameter-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.parameter-table th {
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-weight: 900;
+}
+
+.parameter-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.parameter-sources {
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  font-size: 13px;
+}
+
+.parameter-sources ul {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
 }
 
 .panel {
@@ -703,8 +860,33 @@ h1 {
     display: block;
   }
 
-  .product-library {
+  .product-library,
+  .parameter-library {
     margin-top: 10px;
+  }
+
+  .parameter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .parameter-card {
+    min-height: 88px;
+  }
+
+  .parameter-detail .panel-head {
+    align-items: stretch;
+  }
+
+  .parameter-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .parameter-detail h2,
+  .parameter-detail p,
+  .parameter-sources li {
+    overflow-wrap: anywhere;
   }
 
   .product-row,
