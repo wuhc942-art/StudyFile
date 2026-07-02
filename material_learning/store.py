@@ -66,12 +66,69 @@ class MaterialStore:
                     updated_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS source_documents (
+                    document_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    file_path TEXT NOT NULL UNIQUE,
+                    file_name TEXT NOT NULL,
+                    supplier TEXT NOT NULL,
+                    material_family TEXT NOT NULL,
+                    document_type TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    indexed_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS material_profiles (
+                    profile_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    supplier TEXT NOT NULL,
+                    material_family TEXT NOT NULL,
+                    material_name TEXT NOT NULL,
+                    series TEXT NOT NULL,
+                    application_summary TEXT NOT NULL,
+                    review_status TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    UNIQUE(supplier, material_family, material_name)
+                );
+
+                CREATE TABLE IF NOT EXISTS profile_source_documents (
+                    profile_id INTEGER NOT NULL,
+                    document_id INTEGER NOT NULL,
+                    PRIMARY KEY(profile_id, document_id)
+                );
+
+                CREATE TABLE IF NOT EXISTS material_parameters (
+                    parameter_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    profile_id INTEGER NOT NULL,
+                    parameter_key TEXT NOT NULL,
+                    label_zh TEXT NOT NULL,
+                    value TEXT NOT NULL,
+                    unit TEXT NOT NULL,
+                    condition TEXT NOT NULL,
+                    source_document_id INTEGER NOT NULL,
+                    source_locator TEXT NOT NULL,
+                    confidence TEXT NOT NULL,
+                    review_status TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    UNIQUE(profile_id, parameter_key, condition, source_document_id)
+                );
+
+                CREATE TABLE IF NOT EXISTS customer_problem_links (
+                    problem_key TEXT PRIMARY KEY,
+                    problem_label TEXT NOT NULL,
+                    material_family TEXT NOT NULL,
+                    parameter_keys TEXT NOT NULL,
+                    questions_to_ask TEXT NOT NULL,
+                    risk_notes TEXT NOT NULL
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_products_name ON products(product_name);
                 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
                 CREATE INDEX IF NOT EXISTS idx_products_supplier ON products(supplier);
                 CREATE INDEX IF NOT EXISTS idx_documents_type ON documents(document_type);
                 CREATE INDEX IF NOT EXISTS idx_documents_name ON documents(file_name);
                 CREATE INDEX IF NOT EXISTS idx_learning_status_status ON learning_status(status);
+                CREATE INDEX IF NOT EXISTS idx_source_documents_name ON source_documents(file_name);
+                CREATE INDEX IF NOT EXISTS idx_material_profiles_family ON material_profiles(material_family);
+                CREATE INDEX IF NOT EXISTS idx_material_parameters_key ON material_parameters(parameter_key);
                 """
             )
             self._migrate_movements_table(conn)
@@ -376,6 +433,254 @@ class MaterialStore:
                 documents,
             )
             conn.commit()
+
+    def save_source_documents(self, documents: list[dict]) -> None:
+        rows = [
+            {
+                "file_path": str(document.get("file_path", "")).strip(),
+                "file_name": str(document.get("file_name", "")).strip(),
+                "supplier": str(document.get("supplier", "")).strip(),
+                "material_family": str(document.get("material_family", "")).strip(),
+                "document_type": str(document.get("document_type", "")).strip(),
+                "status": str(document.get("status", "")).strip(),
+            }
+            for document in documents
+            if str(document.get("file_path", "")).strip()
+        ]
+        with closing(self._connect()) as conn:
+            conn.executemany(
+                """
+                INSERT INTO source_documents (
+                    file_path, file_name, supplier, material_family, document_type, status, indexed_at
+                ) VALUES (
+                    :file_path, :file_name, :supplier, :material_family, :document_type, :status, datetime('now')
+                )
+                ON CONFLICT(file_path) DO UPDATE SET
+                    file_name=excluded.file_name,
+                    supplier=excluded.supplier,
+                    material_family=excluded.material_family,
+                    document_type=excluded.document_type,
+                    status=excluded.status,
+                    indexed_at=excluded.indexed_at
+                """,
+                rows,
+            )
+            conn.commit()
+
+    def source_documents_for_query(self, query: str = "", limit: int = 50) -> list[dict]:
+        safe_limit = max(1, min(int(limit or 50), 200))
+        text = f"%{str(query or '').strip()}%"
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                """
+                SELECT document_id, file_path, file_name, supplier, material_family, document_type, status, indexed_at
+                FROM source_documents
+                WHERE file_path LIKE ?
+                   OR file_name LIKE ?
+                   OR supplier LIKE ?
+                   OR material_family LIKE ?
+                   OR document_type LIKE ?
+                   OR status LIKE ?
+                ORDER BY supplier, material_family, file_name
+                LIMIT ?
+                """,
+                (text, text, text, text, text, text, safe_limit),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def _source_document_id(self, conn: sqlite3.Connection, file_path: str) -> int | None:
+        row = conn.execute(
+            "SELECT document_id FROM source_documents WHERE file_path = ?",
+            (str(file_path or "").strip(),),
+        ).fetchone()
+        return int(row["document_id"]) if row else None
+
+    def save_material_profiles(self, profiles: list[dict]) -> None:
+        with closing(self._connect()) as conn:
+            for profile in profiles:
+                values = {
+                    "supplier": str(profile.get("supplier", "")).strip(),
+                    "material_family": str(profile.get("material_family", "")).strip(),
+                    "material_name": str(profile.get("material_name", "")).strip(),
+                    "series": str(profile.get("series", "")).strip(),
+                    "application_summary": str(profile.get("application_summary", "")).strip(),
+                    "review_status": str(profile.get("review_status", "")).strip(),
+                }
+                if not values["supplier"] or not values["material_family"] or not values["material_name"]:
+                    continue
+                conn.execute(
+                    """
+                    INSERT INTO material_profiles (
+                        supplier, material_family, material_name, series,
+                        application_summary, review_status, updated_at
+                    ) VALUES (
+                        :supplier, :material_family, :material_name, :series,
+                        :application_summary, :review_status, datetime('now')
+                    )
+                    ON CONFLICT(supplier, material_family, material_name) DO UPDATE SET
+                        series=excluded.series,
+                        application_summary=excluded.application_summary,
+                        review_status=excluded.review_status,
+                        updated_at=excluded.updated_at
+                    """,
+                    values,
+                )
+                row = conn.execute(
+                    """
+                    SELECT profile_id
+                    FROM material_profiles
+                    WHERE supplier = ? AND material_family = ? AND material_name = ?
+                    """,
+                    (values["supplier"], values["material_family"], values["material_name"]),
+                ).fetchone()
+                if not row:
+                    continue
+                profile_id = int(row["profile_id"])
+                conn.execute("DELETE FROM profile_source_documents WHERE profile_id = ?", (profile_id,))
+                for source_path in profile.get("source_paths", []):
+                    document_id = self._source_document_id(conn, source_path)
+                    if document_id is None:
+                        continue
+                    conn.execute(
+                        """
+                        INSERT OR IGNORE INTO profile_source_documents (profile_id, document_id)
+                        VALUES (?, ?)
+                        """,
+                        (profile_id, document_id),
+                    )
+            conn.commit()
+
+    def material_profiles(
+        self, query: str = "", family: str = "", supplier: str = "", limit: int = 80
+    ) -> list[dict]:
+        safe_limit = max(1, min(int(limit or 80), 200))
+        filters = []
+        params: list[str | int] = []
+        text = str(query or "").strip()
+        if text:
+            like = f"%{text}%"
+            filters.append(
+                "(mp.material_name LIKE ? OR mp.series LIKE ? OR mp.application_summary LIKE ? "
+                "OR mp.material_family LIKE ? OR mp.supplier LIKE ?)"
+            )
+            params.extend([like, like, like, like, like])
+        if family:
+            filters.append("mp.material_family = ?")
+            params.append(family)
+        if supplier:
+            filters.append("mp.supplier = ?")
+            params.append(supplier)
+        where = "WHERE " + " AND ".join(filters) if filters else ""
+        params.append(safe_limit)
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                f"""
+                SELECT mp.profile_id, mp.supplier, mp.material_family, mp.material_name, mp.series,
+                       mp.application_summary, mp.review_status, mp.updated_at,
+                       COUNT(mpa.parameter_id) AS parameter_total,
+                       SUM(CASE WHEN mpa.value != '待补充' THEN 1 ELSE 0 END) AS parameter_known
+                FROM material_profiles mp
+                LEFT JOIN material_parameters mpa ON mpa.profile_id = mp.profile_id
+                {where}
+                GROUP BY mp.profile_id
+                ORDER BY mp.supplier, mp.material_family, mp.material_name
+                LIMIT ?
+                """,
+                params,
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["parameter_summary"] = {
+                "total": item.pop("parameter_total"),
+                "known": item.pop("parameter_known") or 0,
+            }
+            result.append(item)
+        return result
+
+    def save_material_parameters(self, parameters: list[dict]) -> None:
+        with closing(self._connect()) as conn:
+            for parameter in parameters:
+                source_document_id = self._source_document_id(conn, parameter.get("source_path", ""))
+                if source_document_id is None:
+                    continue
+                values = {
+                    "profile_id": int(parameter.get("profile_id", 0)),
+                    "parameter_key": str(parameter.get("parameter_key", "")).strip(),
+                    "label_zh": str(parameter.get("label_zh", "")).strip(),
+                    "value": str(parameter.get("value", "")).strip(),
+                    "unit": str(parameter.get("unit", "")).strip(),
+                    "condition": str(parameter.get("condition", "")).strip(),
+                    "source_document_id": source_document_id,
+                    "source_locator": str(parameter.get("source_locator", "")).strip(),
+                    "confidence": str(parameter.get("confidence", "")).strip(),
+                    "review_status": str(parameter.get("review_status", "")).strip(),
+                }
+                if not values["profile_id"] or not values["parameter_key"]:
+                    continue
+                conn.execute(
+                    """
+                    INSERT INTO material_parameters (
+                        profile_id, parameter_key, label_zh, value, unit, condition,
+                        source_document_id, source_locator, confidence, review_status, updated_at
+                    ) VALUES (
+                        :profile_id, :parameter_key, :label_zh, :value, :unit, :condition,
+                        :source_document_id, :source_locator, :confidence, :review_status, datetime('now')
+                    )
+                    ON CONFLICT(profile_id, parameter_key, condition, source_document_id) DO UPDATE SET
+                        label_zh=excluded.label_zh,
+                        value=excluded.value,
+                        unit=excluded.unit,
+                        source_locator=excluded.source_locator,
+                        confidence=excluded.confidence,
+                        review_status=excluded.review_status,
+                        updated_at=excluded.updated_at
+                    """,
+                    values,
+                )
+            conn.commit()
+
+    def material_profile(self, profile_id: int) -> dict | None:
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """
+                SELECT profile_id, supplier, material_family, material_name, series,
+                       application_summary, review_status, updated_at
+                FROM material_profiles
+                WHERE profile_id = ?
+                """,
+                (int(profile_id),),
+            ).fetchone()
+            if not row:
+                return None
+            profile = dict(row)
+            parameter_rows = conn.execute(
+                """
+                SELECT mp.parameter_id, mp.profile_id, mp.parameter_key, mp.label_zh, mp.value,
+                       mp.unit, mp.condition, mp.source_document_id, mp.source_locator,
+                       mp.confidence, mp.review_status, mp.updated_at,
+                       sd.file_name AS source_file, sd.file_path AS source_path
+                FROM material_parameters mp
+                JOIN source_documents sd ON sd.document_id = mp.source_document_id
+                WHERE mp.profile_id = ?
+                ORDER BY mp.parameter_key, mp.condition, sd.file_name
+                """,
+                (int(profile_id),),
+            ).fetchall()
+            source_rows = conn.execute(
+                """
+                SELECT sd.document_id, sd.file_path, sd.file_name, sd.supplier, sd.material_family,
+                       sd.document_type, sd.status, sd.indexed_at
+                FROM source_documents sd
+                JOIN profile_source_documents psd ON psd.document_id = sd.document_id
+                WHERE psd.profile_id = ?
+                ORDER BY sd.supplier, sd.material_family, sd.file_name
+                """,
+                (int(profile_id),),
+            ).fetchall()
+        profile["parameters"] = [dict(parameter) for parameter in parameter_rows]
+        profile["source_documents"] = [dict(source) for source in source_rows]
+        return profile
 
     def documents_for_query(self, query: str, limit: int = 20) -> list[dict]:
         text = f"%{str(query or '').strip()}%"
