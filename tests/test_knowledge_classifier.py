@@ -1,0 +1,39 @@
+import unittest
+from pathlib import Path
+
+from material_learning.knowledge import build_seed_profile, classify_knowledge_file
+
+
+class KnowledgeClassifierTest(unittest.TestCase):
+    def test_classifies_okt_stiffener_tds(self):
+        document = classify_knowledge_file(
+            Path(r"D:\AriFile\奥科泰，科泰顺\1补强规格书和SGS及MSDS\OKT-PI7025（X）规格承认书.pdf")
+        )
+
+        self.assertEqual(document["supplier"], "OKT/KTS")
+        self.assertEqual(document["material_family"], "PI补强 / Stiffener")
+        self.assertEqual(document["document_type"], "TDS")
+        self.assertEqual(document["status"], "indexed")
+
+    def test_classifies_arisawa_bonding_sheet_intro(self):
+        document = classify_knowledge_file(
+            Path(r"D:\AriFile\有沢资料\A26R-高频低损耗纯胶\A26R的介绍_191010 .pdf")
+        )
+
+        self.assertEqual(document["supplier"], "有沢 / Arisawa")
+        self.assertEqual(document["material_family"], "纯胶 / Bonding Sheet")
+        self.assertEqual(document["document_type"], "INTRO")
+
+    def test_builds_unreviewed_seed_profile_from_document(self):
+        document = classify_knowledge_file(Path(r"D:\AriFile\有沢资料\LOW DK 纯胶膜使用说明书--A23F.pdf"))
+
+        profile = build_seed_profile(document)
+
+        self.assertEqual(profile["supplier"], "有沢 / Arisawa")
+        self.assertEqual(profile["material_family"], "纯胶 / Bonding Sheet")
+        self.assertIn("A23F", profile["material_name"])
+        self.assertEqual(profile["review_status"], "unreviewed")
+
+
+if __name__ == "__main__":
+    unittest.main()

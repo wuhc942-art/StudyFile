@@ -1,0 +1,140 @@
+from __future__ import annotations
+
+from pathlib import Path
+import re
+
+
+SUPPORTED_KNOWLEDGE_EXTENSIONS = {
+    ".pdf",
+    ".doc",
+    ".docx",
+    ".xls",
+    ".xlsx",
+    ".ppt",
+    ".pptx",
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".tif",
+    ".tiff",
+    ".zip",
+    ".rar",
+}
+
+PARAMETER_LABELS = {
+    "pi_thickness": "PI厚度",
+    "adhesive_thickness": "胶厚",
+    "total_thickness": "总厚度",
+    "hardness": "硬度",
+    "elastic_modulus": "弹性模量",
+    "tensile_strength": "拉伸强度",
+    "elongation": "延伸率",
+    "density": "密度",
+    "storage_condition": "储存条件",
+    "shelf_life": "保质期",
+    "overflow": "溢胶",
+    "peel_strength": "剥离强度",
+    "tg": "玻璃化转变温度",
+    "cte": "热膨胀系数",
+    "low_dk": "低介电常数",
+    "ion_migration": "离子迁移",
+    "press_condition": "压合条件",
+}
+
+SUPPLIER_RULES = [
+    ("有沢 / Arisawa", ("有沢", "arisawa")),
+    ("OKT/KTS", ("奥科泰", "科泰顺", "okt", "kts")),
+    ("宇部 / UBE", ("宇部", "ube")),
+    ("SKC", ("skc",)),
+]
+
+MATERIAL_FAMILY_RULES = [
+    ("PI补强 / Stiffener", ("补强", "硬度", "弹性模量", "stiffener", "pi7025", "pi8025")),
+    ("纯胶 / Bonding Sheet", ("纯胶", "胶膜", "bonding", "bondply", "adhesive", "a26r", "a23f")),
+    ("覆盖膜 / Coverlay", ("覆盖膜", "感光覆盖膜", "coverlay", "cvl")),
+    ("FCCL / 基材", ("基材", "铜箔", "fccl")),
+]
+
+DOCUMENT_TYPE_RULES = [
+    ("TDS", ("规格", "承认书", "tds", "datasheet")),
+    ("MSDS", ("msds", "sds", "安全")),
+    ("CERT", ("sgs", "rohs", "卤素", "halogen", "pfos", "tsca", "cti", "iatf", "16949")),
+    ("INTRO", ("介绍", "使用说明", "命名规则", "彩页")),
+    ("TEST_DATA", ("性能", "弹性模量", "硬度", "溢胶", "剥离", "tg", "cte", "离子迁移")),
+]
+
+MODEL_PATTERNS = [
+    re.compile(r"OKT[-_\s]?PI\d{4}", re.IGNORECASE),
+    re.compile(r"\bA\d{2}[A-Z]\b", re.IGNORECASE),
+    re.compile(r"\bAE\d{2}\b", re.IGNORECASE),
+]
+
+
+def classify_knowledge_file(path: Path | str) -> dict[str, str]:
+    file_path = Path(path)
+    searchable = _normalize_search_text(str(file_path))
+    suffix = file_path.suffix.lower()
+
+    document_type = "OTHER"
+    if suffix in {".zip", ".rar"}:
+        document_type = "ARCHIVE"
+    else:
+        for candidate, keywords in DOCUMENT_TYPE_RULES:
+            if _contains_any(searchable, keywords):
+                document_type = candidate
+                break
+
+    return {
+        "file_path": str(file_path),
+        "file_name": file_path.name,
+        "supplier": _first_match(searchable, SUPPLIER_RULES, "未识别"),
+        "material_family": _first_match(searchable, MATERIAL_FAMILY_RULES, "未识别"),
+        "document_type": document_type,
+        "status": "needs_extraction" if document_type == "ARCHIVE" else "indexed",
+    }
+
+
+def material_name_from_file(file_name: str) -> str:
+    stem = Path(file_name).stem.strip()
+    for pattern in MODEL_PATTERNS:
+        match = pattern.search(stem)
+        if match:
+            return _normalize_model_name(match.group(0))
+    return stem
+
+
+def build_seed_profile(document: dict[str, str]) -> dict[str, object]:
+    material_name = material_name_from_file(document.get("file_name", ""))
+    return {
+        "supplier": document.get("supplier", "未识别"),
+        "material_family": document.get("material_family", "未识别"),
+        "material_name": material_name,
+        "series": _series_from_material_name(material_name),
+        "application_summary": "",
+        "source_paths": [document["file_path"]] if document.get("file_path") else [],
+        "review_status": "unreviewed",
+    }
+
+
+def _normalize_search_text(value: str) -> str:
+    return value.replace("\\", "/").lower()
+
+
+def _contains_any(value: str, keywords: tuple[str, ...]) -> bool:
+    return any(keyword.lower() in value for keyword in keywords)
+
+
+def _first_match(value: str, rules: list[tuple[str, tuple[str, ...]]], default: str) -> str:
+    for result, keywords in rules:
+        if _contains_any(value, keywords):
+            return result
+    return default
+
+
+def _normalize_model_name(value: str) -> str:
+    return re.sub(r"[-_\s]+", "-", value).upper()
+
+
+def _series_from_material_name(material_name: str) -> str:
+    match = re.match(r"([A-Z]+|OKT-PI)", material_name.upper())
+    return match.group(1) if match else ""
