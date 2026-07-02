@@ -67,7 +67,10 @@ MODEL_PATTERNS = [
     re.compile(r"OKT[-_\s]?PI\d{4}", re.IGNORECASE),
     re.compile(r"(?<![A-Z0-9])AE\d{2}[A-Z]?(?![A-Z0-9])", re.IGNORECASE),
     re.compile(r"(?<![A-Z0-9])A\d{2}[A-Z](?![A-Z0-9])", re.IGNORECASE),
-    re.compile(r"(?<![A-Z0-9])[A-Z]{2,}\d{2,}[A-Z]?(?![A-Z0-9])", re.IGNORECASE),
+    re.compile(
+        r"(?<![A-Z0-9])(?!(?:CTI|IATF|SGS|ROHS|PFOS|TSCA|MSDS|SDS)\d)[A-Z]{2,}\d{2,}[A-Z]?(?![A-Z0-9])",
+        re.IGNORECASE,
+    ),
 ]
 
 

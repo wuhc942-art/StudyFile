@@ -52,8 +52,10 @@ class KnowledgeClassifierTest(unittest.TestCase):
 
     def test_extracts_common_material_model_names(self):
         self.assertEqual(material_name_from_file("A26R的介绍_191010 .pdf"), "A26R")
-        self.assertTrue(material_name_from_file("AE15P溢胶变化图.pdf").startswith(("AE15", "AE15P")))
+        self.assertEqual(material_name_from_file("AE15P溢胶变化图.pdf"), "AE15P")
         self.assertEqual(material_name_from_file("ABC123规格书.pdf"), "ABC123")
+        self.assertEqual(material_name_from_file("SGS RoHS CTI600报告.pdf"), "SGS RoHS CTI600报告")
+        self.assertEqual(material_name_from_file("IATF16949证书.pdf"), "IATF16949证书")
 
 
 if __name__ == "__main__":
