@@ -21,6 +21,36 @@ class KnowledgeApiTest(unittest.TestCase):
             self.assertEqual(len(imported["documents"]), 1)
             self.assertEqual(imported["profiles"][0]["material_family"], "纯胶 / Bonding Sheet")
 
+    def test_import_knowledge_documents_skips_evidence_files_without_model(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            knowledge_dir = root / "adhesive"
+            knowledge_dir.mkdir()
+            document_path = knowledge_dir / "SGS RoHS report.pdf"
+            document_path.write_bytes(b"pdf")
+
+            imported = import_knowledge_documents(root)
+
+            self.assertEqual(len(imported["documents"]), 1)
+            self.assertEqual(imported["profiles"], [])
+
+    def test_import_knowledge_documents_keeps_intro_with_model(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            knowledge_dir = root / "adhesive"
+            knowledge_dir.mkdir()
+            document_path = knowledge_dir / "A23F介绍.pdf"
+            document_path.write_bytes(b"pdf")
+
+            imported = import_knowledge_documents(root)
+
+            self.assertEqual(len(imported["documents"]), 1)
+            self.assertEqual(imported["profiles"][0]["material_name"], "A23F")
+
+    def test_import_knowledge_documents_raises_for_missing_root(self):
+        with self.assertRaises(FileNotFoundError):
+            import_knowledge_documents("__definitely_missing_knowledge_dir__")
+
     def test_material_profiles_payload_filters_family(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = MaterialStore(Path(tmp) / "app.sqlite")

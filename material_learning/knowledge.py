@@ -107,6 +107,15 @@ def material_name_from_file(file_name: str) -> str:
     return stem
 
 
+def explicit_material_name_from_file(file_name: str) -> str:
+    stem = Path(file_name).stem.strip()
+    for pattern in MODEL_PATTERNS:
+        match = pattern.search(stem)
+        if match:
+            return _normalize_model_name(match.group(0))
+    return ""
+
+
 def build_seed_profile(document: dict[str, str]) -> dict[str, object]:
     material_name = material_name_from_file(document.get("file_name", ""))
     return {
@@ -122,6 +131,8 @@ def build_seed_profile(document: dict[str, str]) -> dict[str, object]:
 
 def import_knowledge_documents(root: Path | str) -> dict:
     base = Path(root)
+    if not base.exists():
+        raise FileNotFoundError(base)
     files = [base] if base.is_file() else sorted(path for path in base.rglob("*") if path.is_file())
     documents = []
     profiles_by_key = {}
@@ -133,6 +144,8 @@ def import_knowledge_documents(root: Path | str) -> dict:
         document = classify_knowledge_file(path)
         documents.append(document)
         if document["material_family"] == "待判断":
+            continue
+        if not explicit_material_name_from_file(document["file_name"]):
             continue
         profile = build_seed_profile(document)
         key = (profile["supplier"], profile["material_family"], profile["material_name"])
